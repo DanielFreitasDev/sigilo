@@ -95,7 +95,7 @@ class VaultStorage internal constructor(private val directory: Path, private val
         Files.move(temp, main, ATOMIC_MOVE, REPLACE_EXISTING)
         syncDirectory()
         reached(WriteStep.MAIN_REPLACED)
-        if (previous == PreviousVersion.DISCARD) refreshBackupAfterMain(bytes)
+        if (previous == PreviousVersion.DISCARD) resetBackup(bytes)
     }
 
     fun delete() {
@@ -106,11 +106,11 @@ class VaultStorage internal constructor(private val directory: Path, private val
     }
 
     /**
-     * O cofre já está gravado; a cópia é só rede de segurança. Se ela falhar, a operação não pode
-     * falhar junto (o chamador acharia que nada foi salvo), e o que sobra é ficar sem cópia, nunca
-     * com uma cópia de conteúdo anterior.
+     * Deixa a cópia de segurança igual a [bytes], que já são o conteúdo de `vault.sgl`. A cópia é só
+     * rede de segurança: se regravá-la falhar, a operação não pode falhar junto (o chamador acharia
+     * que nada foi salvo), e o que sobra é ficar sem cópia, nunca com uma cópia de conteúdo anterior.
      */
-    private fun refreshBackupAfterMain(bytes: ByteArray) {
+    internal fun resetBackup(bytes: ByteArray) {
         try {
             replaceBackup(bytes)
         } catch (_: Exception) {

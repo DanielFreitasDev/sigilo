@@ -11,6 +11,7 @@ import io.github.danielfreitasdev.sigilo.core.model.VaultEntry
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.security.SecureRandom
 import java.time.Clock
 import java.time.Instant
@@ -756,6 +757,56 @@ class VaultRepositoryTest {
         val reopened = repository()
         assertEquals(UnlockResult.Success(), reopened.unlock(master.toCharArray()))
         assertEquals(listOf("GLPI"), entries(reopened).map { it.title })
+    }
+
+    @Test
+    fun `copia de seguranca de outro cofre e trocada pela do cofre atual ao abrir`() = scope.runTest {
+        // Estado que a 1.0.0 deixava ao morrer no meio da troca de senha mestra: o principal já na
+        // senha nova e a cópia ainda abrindo com a antiga.
+        val old = repository(folder.root.toPath().resolve("antigo"))
+        old.create("senha mestra antiga".toCharArray())
+        old.addEntry(EntryDetails("Conteúdo antigo"), "Velha#1")
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        Files.copy(folder.root.toPath().resolve("antigo/vault.sgl"), backupFile, StandardCopyOption.REPLACE_EXISTING)
+        assertTrue(opensWith(backupFile, "senha mestra antiga"))
+        val main = Files.readAllBytes(vaultFile)
+
+        assertEquals(UnlockResult.Success(), repository().unlock(master.toCharArray()))
+
+        assertContentEquals(main, Files.readAllBytes(vaultFile))
+        assertContentEquals(main, Files.readAllBytes(backupFile))
+        assertEquals(UnlockResult.WrongPassword, repository().unlock("senha mestra antiga".toCharArray()))
+        assertContentEquals(main, Files.readAllBytes(vaultFile))
+    }
+
+    @Test
+    fun `copia de seguranca ilegivel e refeita ao abrir o cofre`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        Files.write(backupFile, "lixo".toByteArray())
+
+        assertEquals(UnlockResult.Success(), repository().unlock(master.toCharArray()))
+
+        assertContentEquals(Files.readAllBytes(vaultFile), Files.readAllBytes(backupFile))
+    }
+
+    @Test
+    fun `abrir o cofre nao regrava a copia de seguranca do mesmo cofre`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        repository.addEntry(EntryDetails("E-mail"), "Senha#9")
+        val main = Files.readAllBytes(vaultFile)
+        val backup = Files.readAllBytes(backupFile)
+        assertFalse(main.contentEquals(backup))
+
+        assertEquals(UnlockResult.Success(), repository().unlock(master.toCharArray()))
+
+        assertContentEquals(main, Files.readAllBytes(vaultFile))
+        assertContentEquals(backup, Files.readAllBytes(backupFile))
     }
 
     @Test

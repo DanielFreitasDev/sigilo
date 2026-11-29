@@ -283,7 +283,10 @@ class VaultRepository(
 
     private fun openFromDisk(source: KeySource, keyFor: (VaultHeader) -> ByteArray): UnlockResult {
         val primary = storage.read()?.let { tryOpen(it, source, keyFor) } ?: OpenAttempt.Unreadable
-        if (primary is OpenAttempt.Opened) return adopt(primary.session)
+        if (primary is OpenAttempt.Opened) {
+            dropForeignBackup(primary.file, primary.session.header)
+            return adopt(primary.session)
+        }
         // A versão do conteúdo fica dentro da parte cifrada: se ela diz "mais nova", é verdade, e
         // trocar o arquivo pela cópia anterior perderia o que a versão nova gravou. Nada mais é lido
         // nem gravado. Já o byte de versão do cabeçalho é lido antes de qualquer autenticação: ali
@@ -306,7 +309,8 @@ class VaultRepository(
     }
 
     private sealed interface OpenAttempt {
-        class Opened(val session: Session) : OpenAttempt
+        /** @property file os bytes do arquivo que abriu. */
+        class Opened(val session: Session, val file: ByteArray) : OpenAttempt
         class Rejected(val result: UnlockResult) : OpenAttempt
         data object Unreadable : OpenAttempt
 
@@ -328,7 +332,7 @@ class VaultRepository(
             return OpenAttempt.Rejected(UnlockResult.WrongPassword)
         }
         return try {
-            OpenAttempt.Opened(Session(parsed.header, vaultKey, decode(VaultFile.openPayload(parsed, vaultKey))))
+            OpenAttempt.Opened(Session(parsed.header, vaultKey, decode(VaultFile.openPayload(parsed, vaultKey))), file)
         } catch (_: VaultIntegrityException) {
             vaultKey.fill(0)
             // Com a senha, a chave saiu do próprio cabeçalho: se o conteúdo não abre, está corrompido.
@@ -351,6 +355,22 @@ class VaultRepository(
         session = opened
         _state.value = VaultState.Unlocked(opened.content.entries)
         return UnlockResult.Success()
+    }
+
+    /**
+     * Com o principal aberto, a cópia de segurança só serve se for deste mesmo cofre (mesmo
+     * cabeçalho: mesma senha mestra e mesma chave). Uma cópia de outro cabeçalho é resto de uma
+     * versão antiga do app que morreu no meio de uma troca de senha mestra, e ainda abriria com a
+     * senha antiga; uma ilegível não protege nada. Nos dois casos ela passa a ser igual ao principal.
+     */
+    private fun dropForeignBackup(mainFile: ByteArray, header: VaultHeader) {
+        val backup = storage.readBackup() ?: return
+        val sameVault = try {
+            VaultFile.parse(backup).header.bytes.contentEquals(header.bytes)
+        } catch (_: InvalidVaultFileException) {
+            false
+        }
+        if (!sameVault) storage.resetBackup(mainFile)
     }
 
     private suspend fun mutateEntry(id: String, transform: (VaultEntry) -> VaultEntry): VaultEntry = mutate { content ->
