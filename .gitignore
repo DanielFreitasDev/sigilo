@@ -24,3 +24,4 @@ keystore.properties
 # Configuração pessoal de agentes
 CLAUDE.local.md
 .claude/settings.local.json
+.claude/worktrees/
