@@ -864,6 +864,104 @@ class VaultRepositoryTest {
     }
 
     @Test
+    fun `restaurar gera sal e chave novos e usa o custo de derivacao deste aparelho`() = scope.runTest {
+        // Backup fabricado com o custo mínimo aceito e com uma chave do cofre que o autor conhece.
+        val cheapest = KdfParams(memoryKiB = KdfParams.MIN_MEMORY_KIB, iterations = 1, parallelism = 1)
+        val stronger = KdfParams(memoryKiB = KdfParams.MIN_MEMORY_KIB * 2, iterations = 2, parallelism = 1)
+        val other = VaultRepository(
+            storage = VaultStorage(folder.root.toPath().resolve("outro")),
+            dispatcher = StandardTestDispatcher(scope.testScheduler),
+            clock = clock,
+            kdfParams = cheapest
+        )
+        other.create(master.toCharArray())
+        other.addEntry(EntryDetails("Do backup"), "Backup#1")
+        val backup = assertNotNull(other.storedFile())
+        val backupKey = assertNotNull(other.copyOfVaultKey())
+        val repository = VaultRepository(
+            storage = VaultStorage(folder.root.toPath().resolve("cofre")),
+            dispatcher = StandardTestDispatcher(scope.testScheduler),
+            clock = clock,
+            kdfParams = stronger
+        )
+
+        assertEquals(RestoreResult.Success(entryCount = 1), repository.restore(backup, master.toCharArray()))
+
+        val restoredHeader = VaultFile.parse(Files.readAllBytes(vaultFile)).header
+        val backupHeader = VaultFile.parse(backup).header
+        assertEquals(stronger, restoredHeader.kdfParams)
+        assertFalse(restoredHeader.salt.contentEquals(backupHeader.salt))
+        assertFalse(assertNotNull(repository.copyOfVaultKey()).contentEquals(backupKey))
+        // A chave do backup não abre o cofre restaurado; a senha mestra do backup, sim.
+        repository.lock()
+        assertEquals(UnlockResult.KeyRejected, repository.unlockWithKey(backupKey))
+        assertEquals(UnlockResult.Success(), repository.unlock(master.toCharArray()))
+        assertEquals(listOf("Do backup"), entries(repository).map { it.title })
+        assertTrue(opensWith(backupFile, master))
+    }
+
+    private fun entryJson(
+        id: String = "a",
+        title: String = "Banco",
+        password: String = "Senha#1",
+        rotationDays: Int = 0,
+        history: String = "[]"
+    ) = """{"id":"$id","title":"$title","password":"$password","passwordSince":1,"rotationDays":$rotationDays,""" +
+        """"history":$history,"createdAt":1,"updatedAt":1}"""
+
+    @Test
+    fun `backup fabricado com item fora do que o app grava e recusado inteiro`() = scope.runTest {
+        val forged = mapOf(
+            "identificador vazio" to entryJson(id = ""),
+            "identificador só com espaços" to entryJson(id = "  "),
+            "nome vazio" to entryJson(title = ""),
+            "nome só com espaços" to entryJson(title = "   "),
+            "senha vazia" to entryJson(password = ""),
+            "validade negativa" to entryJson(rotationDays = -5),
+            "validade acima do máximo" to entryJson(rotationDays = EntryDetails.MAX_ROTATION_DAYS + 1),
+            "validade gigante" to entryJson(rotationDays = Int.MAX_VALUE),
+            "senha vazia no histórico" to entryJson(history = """[{"password":"","since":1,"until":2}]""")
+        )
+
+        for ((what, entry) in forged) {
+            val repository = repository(folder.root.toPath().resolve("novo-${forged.keys.indexOf(what)}"))
+            val backup = fabricate("""{"schemaVersion":1,"entries":[${entryJson(id = "bom")},$entry]}""")
+
+            assertEquals(RestoreResult.InvalidFile, repository.restore(backup, master.toCharArray()), what)
+            assertNull(repository.storedFile(), what)
+        }
+    }
+
+    @Test
+    fun `backup fabricado com versao de conteudo zero ou negativa e recusado`() = scope.runTest {
+        for (version in listOf(0, -7)) {
+            val repository = repository(folder.root.toPath().resolve("novo$version"))
+            val backup = fabricate("""{"schemaVersion":$version,"entries":[${entryJson()}]}""")
+
+            assertEquals(RestoreResult.InvalidFile, repository.restore(backup, master.toCharArray()))
+            assertNull(repository.storedFile())
+        }
+    }
+
+    @Test
+    fun `backup gravado pelo proprio app passa pela conferencia da restauracao com o historico inteiro`() = scope.runTest {
+        val other = repository(folder.root.toPath().resolve("outro"))
+        other.create(master.toCharArray())
+        val entry = other.addGlpi()
+        clock.advanceDays(60)
+        other.changePassword(entry.id, "Segunda#2")
+        other.addEntry(EntryDetails("Sem validade", notes = "linha 1\nlinha 2"), "Outra#3")
+        val backup = assertNotNull(other.storedFile())
+        val repository = repository()
+
+        assertEquals(RestoreResult.Success(entryCount = 2), repository.restore(backup, master.toCharArray()))
+
+        val restored = entries(repository)
+        assertEquals(entries(other), restored)
+        assertEquals(listOf("Primeira#1"), restored.first().history.map { it.password })
+    }
+
+    @Test
     fun `nao sobra arquivo temporario depois de gravar`() = scope.runTest {
         val repository = repository()
         repository.create(master.toCharArray())

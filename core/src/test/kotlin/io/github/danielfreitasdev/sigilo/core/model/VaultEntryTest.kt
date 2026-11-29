@@ -4,7 +4,9 @@ import java.util.concurrent.TimeUnit.DAYS
 import java.util.concurrent.TimeUnit.HOURS
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import org.junit.Test
 
 class VaultEntryTest {
@@ -42,6 +44,19 @@ class VaultEntryTest {
     fun `vence exatamente no prazo e conta os dias de atraso`() {
         assertEquals(Expiry.Expired(0), entry.expiry(created + DAYS.toMillis(60)))
         assertEquals(Expiry.Expired(3), entry.expiry(created + DAYS.toMillis(63)))
+    }
+
+    @Test
+    fun `item bem formado tem identificador nome e senha e validade dentro da faixa`() {
+        assertTrue(entry.isWellFormed)
+        assertTrue(entry.copy(rotationDays = 0).isWellFormed)
+        assertTrue(entry.copy(rotationDays = EntryDetails.MAX_ROTATION_DAYS).isWellFormed)
+        assertFalse(entry.copy(id = " ").isWellFormed)
+        assertFalse(entry.copy(title = "").isWellFormed)
+        assertFalse(entry.copy(password = "").isWellFormed)
+        assertFalse(entry.copy(rotationDays = -1).isWellFormed)
+        assertFalse(entry.copy(rotationDays = EntryDetails.MAX_ROTATION_DAYS + 1).isWellFormed)
+        assertFalse(entry.copy(history = listOf(PasswordRecord("", 1, 2))).isWellFormed)
     }
 
     @Test

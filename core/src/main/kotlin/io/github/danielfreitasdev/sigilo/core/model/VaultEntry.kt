@@ -42,6 +42,17 @@ data class VaultEntry(
 ) {
     override fun toString(): String = "VaultEntry(id=$id)"
 
+    /**
+     * O que o app garante em todo item que grava. Um arquivo de fora que não cumpra isso foi
+     * fabricado, e a restauração o recusa.
+     */
+    val isWellFormed: Boolean
+        get() = id.isNotBlank() &&
+            title.isNotBlank() &&
+            password.isNotEmpty() &&
+            rotationDays in 0..EntryDetails.MAX_ROTATION_DAYS &&
+            history.none { it.password.isEmpty() }
+
     /** Momento em que a senha atual vence, ou `null` se o item não tem validade. */
     val expiresAt: Long?
         get() = if (rotationDays > 0) passwordSince + TimeUnit.DAYS.toMillis(rotationDays.toLong()) else null

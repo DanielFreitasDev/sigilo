@@ -255,19 +255,22 @@ class VaultRepository(
     /**
      * Substitui o cofre deste aparelho pelo conteúdo de um backup. O arquivo só é gravado depois
      * de aberto com sucesso, então um backup inválido ou a senha errada não destroem nada.
+     *
+     * Do backup só se aproveita o conteúdo. O cofre gravado aqui nasce com sal, custo de derivação e
+     * chave do cofre próprios, como num cofre novo: o arquivo vem de fora e pode ter sido fabricado
+     * com o custo mínimo aceito ou com uma chave que outra pessoa conhece, e adotá-los valeria para
+     * sempre. A senha mestra continua sendo a do backup.
      */
     suspend fun restore(backup: ByteArray, password: CharArray): RestoreResult = withContext(dispatcher) {
         mutex.withLock {
-            val restored = try {
+            val content = try {
                 val parsed = VaultFile.parse(backup)
-                val vaultKey = VaultFile.unwrapKey(parsed.header, password, argon2)
-                val content = try {
-                    VaultContentCodec.decode(VaultFile.openPayload(parsed, vaultKey))
-                } catch (e: Exception) {
-                    vaultKey.fill(0)
-                    throw e
+                val backupKey = VaultFile.unwrapKey(parsed.header, password, argon2)
+                try {
+                    VaultContentCodec.decode(VaultFile.openPayload(parsed, backupKey), ContentOrigin.IMPORTED)
+                } finally {
+                    backupKey.fill(0)
                 }
-                Session(parsed.header, vaultKey, content)
             } catch (_: WrongPasswordException) {
                 return@withLock RestoreResult.WrongPassword
             } catch (_: UnsupportedVaultVersionException) {
@@ -277,10 +280,11 @@ class VaultRepository(
             } catch (_: VaultIntegrityException) {
                 return@withLock RestoreResult.InvalidFile
             }
+            val created = VaultFile.newHeader(password, kdfParams, random, argon2)
             val previous = session
-            persistOrWipe(restored, PreviousVersion.DISCARD)
+            persistOrWipe(Session(created.header, created.vaultKey, content), PreviousVersion.DISCARD)
             previous?.vaultKey?.fill(0)
-            RestoreResult.Success(restored.content.entries.size)
+            RestoreResult.Success(content.entries.size)
         }
     }
 
@@ -351,7 +355,10 @@ class VaultRepository(
             return OpenAttempt.Rejected(UnlockResult.WrongPassword)
         }
         return try {
-            OpenAttempt.Opened(Session(parsed.header, vaultKey, VaultContentCodec.decode(VaultFile.openPayload(parsed, vaultKey))), file)
+            OpenAttempt.Opened(
+                Session(parsed.header, vaultKey, VaultContentCodec.decode(VaultFile.openPayload(parsed, vaultKey), ContentOrigin.LOCAL)),
+                file
+            )
         } catch (_: VaultIntegrityException) {
             vaultKey.fill(0)
             // Com a senha, a chave saiu do próprio cabeçalho: se o conteúdo não abre, está corrompido.
