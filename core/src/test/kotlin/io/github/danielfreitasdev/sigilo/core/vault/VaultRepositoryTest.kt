@@ -190,10 +190,10 @@ class VaultRepositoryTest {
 
         val updated = repository.updateDetails(
             entry.id,
-            EntryDetails(title = "GLPI Detran", url = "sgd.exemplo", rotationDays = 90)
+            EntryDetails(title = "Sistema do trabalho", url = "intranet.exemplo", rotationDays = 90)
         )
 
-        assertEquals("GLPI Detran", updated.title)
+        assertEquals("Sistema do trabalho", updated.title)
         assertEquals("", updated.username)
         assertEquals(90, updated.rotationDays)
         assertEquals("Segunda#2", updated.password)
