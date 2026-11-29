@@ -101,6 +101,18 @@ class MasterPasswordUiTest : ScreenTestBase() {
     }
 
     @Test
+    fun `nova senha forte mas com menos de quinze caracteres nao deixa salvar`() {
+        val strongButShort = "kX9#mQ2\$vL7!pR"
+        openVaultWith()
+        openMasterPasswordScreen()
+
+        fill(current = master, new = strongButShort)
+        waitFor("Excelente")
+
+        rule.onNode(saveButton).assertIsNotEnabled()
+    }
+
+    @Test
     fun `confirmacao diferente nao deixa salvar`() {
         openVaultWith()
         openMasterPasswordScreen()

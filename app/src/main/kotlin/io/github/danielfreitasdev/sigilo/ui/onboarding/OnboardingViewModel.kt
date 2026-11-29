@@ -209,7 +209,13 @@ class OnboardingViewModel(
     }
 
     companion object {
-        const val MIN_MASTER_PASSWORD_LENGTH = 10
+        /**
+         * Mínimo que o NIST SP 800-63B-4 pede para uma senha usada sozinha, sem segundo fator. A
+         * senha mestra é ainda mais exposta que isso: quem pegar um backup pode testar palpites no
+         * computador dele, sem limite de tentativas. Vale para senhas mestras novas; um cofre criado
+         * com a regra anterior (10 caracteres) continua abrindo.
+         */
+        const val MIN_MASTER_PASSWORD_LENGTH = 15
 
         /** "Forte" ou melhor: pelo menos um ano de resistência no cenário de ataque medido. */
         fun PasswordStrength?.isEnoughForMasterPassword(): Boolean = this != null && level >= StrengthLevel.STRONG

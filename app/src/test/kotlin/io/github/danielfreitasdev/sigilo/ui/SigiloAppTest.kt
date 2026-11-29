@@ -147,6 +147,52 @@ class SigiloAppTest {
     }
 
     @Test
+    fun `senha mestra forte mas com menos de quinze caracteres nao cria o cofre`() {
+        // Aleatória e com nota máxima, mas curta para uma senha que protege sozinha um arquivo que
+        // pode ser atacado fora do aparelho.
+        val strongButShort = "kX9#mQ2\$vL7!pR"
+        assertEquals(14, strongButShort.length)
+        launch()
+        waitFor("Criar meu cofre")
+        rule.onNodeWithText("Criar meu cofre").performScrollTo().performClick()
+        waitFor("Crie seu acesso")
+        rule.onNodeWithText("Usuário").performTextInput("Daniel")
+        waitFor("Mínimo de 15 caracteres", substring = true)
+
+        rule.onNodeWithText("Senha mestra").performTextInput(strongButShort)
+        waitFor("Excelente")
+        rule.onNodeWithText("Confirmar senha mestra").performTextInput(strongButShort)
+        rule.onNodeWithText("Entendi e vou guardar bem minha senha mestra").performScrollTo().performClick()
+        rule.onNodeWithText("Criar cofre").assertIsNotEnabled()
+
+        // Um caractere a mais e a mesma senha passa.
+        rule.onNodeWithText("Senha mestra").performTextReplacement(strongButShort + "4")
+        rule.onNodeWithText("Confirmar senha mestra").performTextReplacement(strongButShort + "4")
+        waitFor("Excelente")
+        rule.onNodeWithText("Criar cofre").performScrollTo().performClick()
+        waitFor("Seu cofre está vazio")
+    }
+
+    @Test
+    fun `cofre criado com senha mestra de dez caracteres continua abrindo`() {
+        // A regra antiga aceitava 10 caracteres. A regra nova vale para senhas novas, não para abrir.
+        val oldRuleMaster = "Tr3s#Gatos"
+        assertEquals(10, oldRuleMaster.length)
+        runBlocking {
+            container.settings.setUsername("Daniel")
+            container.vault.create(oldRuleMaster.toCharArray())
+            container.vault.lock()
+        }
+        launch()
+        waitFor("Desbloquear")
+
+        rule.onNodeWithText("Senha mestra").performTextInput(oldRuleMaster)
+        rule.onNodeWithText("Desbloquear").performClick()
+
+        waitFor("Seu cofre está vazio")
+    }
+
+    @Test
     fun `cadastra um item e ao trocar a senha a anterior vai para o historico`() {
         launch()
         createVaultThroughTheUi()
