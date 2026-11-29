@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import android.os.Build
 import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
 import android.util.Log
@@ -88,8 +89,17 @@ class KeystoreBiometricUnlockTest {
         unlock.newEncryptCipher()
         val level = keyInfo().securityLevel
 
-        Log.i("SigiloKeystore", "StrongBox anunciado=$hasStrongBox, nível de segurança da chave=$level")
-        val expected = if (hasStrongBox) KeyProperties.SECURITY_LEVEL_STRONGBOX else KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT
+        Log.i("SigiloKeystore", "StrongBox anunciado=$hasStrongBox, emulador=$isEmulator, nível de segurança da chave=$level")
+        val expected = when {
+            hasStrongBox -> KeyProperties.SECURITY_LEVEL_STRONGBOX
+
+            // O emulador não tem hardware seguro: o Keystore dele guarda a chave em software. Só
+            // nele esse nível é aceito; num aparelho de verdade sem StrongBox a chave tem de ir
+            // para o TEE.
+            isEmulator -> KeyProperties.SECURITY_LEVEL_SOFTWARE
+
+            else -> KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT
+        }
         assertEquals(expected, level)
     }
 
@@ -120,5 +130,8 @@ class KeystoreBiometricUnlockTest {
 
     private companion object {
         const val ALIAS = "sigilo_teste_instrumentado"
+
+        /** "ranchu" e "goldfish" são as placas virtuais do emulador do Android. */
+        val isEmulator = Build.HARDWARE in setOf("ranchu", "goldfish")
     }
 }
