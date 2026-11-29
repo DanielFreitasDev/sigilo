@@ -71,6 +71,14 @@ android {
         localeFilters += "pt-rBR"
     }
 
+    // O AGP embutiria no APK a lista de dependências, cifrada com uma chave aleatória a cada build
+    // (serve à Play Store). Fora: o app não vai para a loja, e sem isso o mesmo código gera sempre o
+    // mesmo APK, que qualquer pessoa pode conferir.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
