@@ -17,6 +17,7 @@ import io.github.danielfreitasdev.sigilo.core.vault.VaultStorage
 import io.github.danielfreitasdev.sigilo.testing.FakeDocuments
 import io.github.danielfreitasdev.sigilo.testing.MutableClock
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -62,7 +63,7 @@ class BackupManagerTest {
      * Uma execução do app: preferências, cofre e motor de backup sobre os mesmos arquivos em disco.
      * Criar outra depois de [kill] equivale a fechar o app e abrir de novo.
      */
-    private inner class AppProcess(autoDelay: Duration, docs: BackupDocuments) {
+    private inner class AppProcess(autoDelay: Duration, docs: BackupDocuments, writeTimeout: Duration) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val settings = SettingsRepository(
             PreferenceDataStoreFactory.create(scope = CoroutineScope(scope.coroutineContext + Dispatchers.IO)) {
@@ -76,7 +77,7 @@ class BackupManagerTest {
             kdfParams = KdfParams(KdfParams.MIN_MEMORY_KIB, 1, 1)
         )
         val notices = MutableStateFlow<AppNotice?>(null)
-        val backup = BackupManager(context, vault, settings, docs, scope, notices, clock, Dispatchers.IO, autoDelay)
+        val backup = BackupManager(context, vault, settings, docs, scope, notices, clock, Dispatchers.IO, autoDelay, writeTimeout)
 
         init {
             runBlocking { vault.initialize() }
@@ -85,10 +86,11 @@ class BackupManagerTest {
         fun kill() = runBlocking { scope.coroutineContext.job.cancelAndJoin() }
     }
 
-    private fun start(autoDelay: Duration = 50.milliseconds, docs: BackupDocuments = documents) = AppProcess(autoDelay, docs).also {
-        processes +=
-            it
-    }
+    private fun start(
+        autoDelay: Duration = 50.milliseconds,
+        docs: BackupDocuments = documents,
+        writeTimeout: Duration = BackupManager.DEFAULT_WRITE_TIMEOUT
+    ) = AppProcess(autoDelay, docs, writeTimeout).also { processes += it }
 
     @Before
     fun setUp() {
@@ -338,6 +340,65 @@ class BackupManagerTest {
         val recovered = app.awaitStatus { !it.autoFailed && !it.pendingChanges }
         app.awaitDestinationUpToDate()
         assertEquals(clock.millis(), recovered.lastBackupAt)
+    }
+
+    @Test
+    fun `provedor travado e abandonado e nao prende os backups seguintes`() {
+        val app = start(writeTimeout = 300.milliseconds)
+        app.createVault()
+        app.backup.enableAutoBackup(destination)
+        assertEquals(AppNotice.AUTO_BACKUP_ENABLED, app.awaitNotice())
+        app.awaitStatus { !it.pendingChanges }
+        val other = Uri.parse("content://provedor.teste/document/outro.sgl")
+
+        // O app dono do destino para de responder (a nuvem sem rede, por exemplo).
+        val release = CountDownLatch(1)
+        documents.hang = release
+        app.addEntry("Email")
+
+        // Passado o limite, a tentativa vira falha visível, em vez de "atualizando" para sempre.
+        app.awaitStatus { it.autoFailed }
+        assertEquals(AppNotice.AUTO_BACKUP_FAILED, app.awaitNotice())
+
+        // A vez de gravar foi liberada: um backup manual em outro lugar não fica esperando o travado.
+        documents.hang = null
+        app.backup.exportTo(other)
+        assertEquals(AppNotice.BACKUP_SAVED, app.awaitNotice())
+        assertContentEquals(app.stored(), documents.contents[other])
+
+        // Enquanto a gravação antiga continuar presa, nada novo vai para aquele destino: quando ela
+        // destravasse, poria o conteúdo velho por cima do novo sem ninguém perceber.
+        app.addEntry("Wi-Fi")
+        app.backup.retryAutoBackup()
+        Thread.sleep(400)
+        assertTrue(app.backup.status.value.autoFailed)
+
+        // O provedor volta; a gravação presa termina e a próxima tentativa põe o destino em dia.
+        release.countDown()
+        val deadline = System.currentTimeMillis() + 10_000
+        while (true) {
+            app.backup.retryAutoBackup()
+            val status = app.backup.status.value
+            if (!status.autoFailed && !status.pendingChanges) break
+            check(System.currentTimeMillis() < deadline) { "o backup automático não se recuperou" }
+            Thread.sleep(100)
+        }
+        app.awaitDestinationUpToDate()
+    }
+
+    @Test
+    fun `documento que some depois de gravado nao conta como backup`() {
+        // Não é "o provedor não deixa reler": a releitura diz que o documento não existe.
+        val vanishing = object : BackupDocuments by documents {
+            override fun openInput(uri: Uri) = throw java.io.FileNotFoundException(uri.toString())
+        }
+        val app = start(docs = vanishing)
+        app.createVault()
+
+        app.backup.exportTo(destination)
+
+        assertEquals(AppNotice.BACKUP_FAILED, app.awaitNotice())
+        assertNull(app.backup.status.value.lastBackupAt)
     }
 
     @Test

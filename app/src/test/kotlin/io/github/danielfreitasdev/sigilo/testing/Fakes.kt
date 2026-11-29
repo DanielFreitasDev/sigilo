@@ -129,7 +129,22 @@ class FakeDocuments : BackupDocuments {
     /** Falha no meio da gravação. */
     @Volatile var failsWrites = false
 
+    /**
+     * Enquanto não for liberado, o provedor fica preso ao abrir o documento para gravar, e ignora a
+     * interrupção da thread, como uma chamada de verdade a outro app que não responde.
+     */
+    @Volatile var hang: CountDownLatch? = null
+
     override fun openOutput(uri: Uri, mode: String): OutputStream {
+        hang?.let { latch ->
+            while (latch.count > 0) {
+                try {
+                    latch.await()
+                } catch (_: InterruptedException) {
+                    // Um provedor travado não devolve o controle só porque quem chamou desistiu.
+                }
+            }
+        }
         if (uri in revoked) throw SecurityException("permissão revogada")
         if (mode == "wt" && rejectsTruncateMode) throw IllegalArgumentException("modo não suportado: $mode")
         modes += mode

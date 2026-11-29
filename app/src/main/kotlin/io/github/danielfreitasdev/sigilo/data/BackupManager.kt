@@ -18,13 +18,15 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
 import java.time.Clock
-import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,7 +38,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -80,10 +81,15 @@ class BackupManager(
     private val clock: Clock,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** Espera depois de uma alteração antes do backup automático, para juntar alterações em sequência. */
-    private val autoDelay: Duration = DEFAULT_AUTO_DELAY
+    private val autoDelay: Duration = DEFAULT_AUTO_DELAY,
+    /** Quanto esperar pelo app dono do destino antes de dar a gravação por perdida. */
+    private val writeTimeout: Duration = DEFAULT_WRITE_TIMEOUT
 ) {
     /** Uma gravação de cada vez, manual ou automática: as preferências do backup não podem se cruzar. */
     private val writeLock = Mutex()
+
+    /** Gravações que estouraram o limite e continuam presas no provedor, por destino. Sob [writeLock]. */
+    private val stuckWrites = mutableMapOf<Uri, Job>()
     private val shareLock = Mutex()
 
     /** Impressão digital da cópia em `cacheDir` para compartilhar; `null` = nenhuma. Sob [shareLock]. */
@@ -111,8 +117,12 @@ class BackupManager(
         scope.launch { runAutoBackups() }
     }
 
-    /** Nome sugerido ao seletor de arquivos para um backup novo, com a data de hoje. */
-    fun suggestedFileName(): String = context.getString(R.string.backup_file_name, LocalDate.now(clock).toString())
+    /**
+     * Nome sugerido ao seletor de arquivos para um backup novo, com a data e a hora. A hora evita
+     * a colisão de duas cópias feitas no mesmo dia: o seletor do Android a resolveria pondo " (1)"
+     * depois da extensão, e o arquivo deixaria de terminar em ".sgl".
+     */
+    fun suggestedFileName(): String = context.getString(R.string.backup_file_name, FILE_STAMP.format(LocalDateTime.now(clock)))
 
     /**
      * Exportação manual para o documento que o seletor `CreateDocument` acabou de criar. Lê o cofre
@@ -274,17 +284,18 @@ class BackupManager(
     /**
      * Grava [bytes] em [destination] e confere relendo. Releitura impossível (o provedor não deixa
      * ler de volta) conta como gravado: limitação do provedor não pode virar alarme falso.
+     *
+     * A gravação passa pelo app dono do destino, que pode travar (a nuvem sem resposta, por
+     * exemplo). Uma chamada dessas não aceita interrupção, então não há como cancelá-la: passado o
+     * limite, ela é abandonada na thread em que está e a tentativa conta como falha. Enquanto
+     * continuar presa, nada mais é gravado naquele destino: quando destravasse, ela poria um
+     * conteúdo antigo por cima do mais novo sem ninguém perceber.
      */
     private suspend fun writeVerified(destination: Uri, bytes: ByteArray): Boolean {
-        // Um provedor travado (a nuvem sem resposta, por exemplo) não pode segurar para sempre a
-        // vez de gravar: passado o limite, a tentativa conta como falha e a próxima pode acontecer.
-        val verified = withTimeoutOrNull(WRITE_TIMEOUT) {
-            runInterruptible(ioDispatcher) {
-                if (!write(destination, bytes)) return@runInterruptible false
-                val readBack = readBack(destination, limit = bytes.size + 1) ?: return@runInterruptible true
-                readBack.contentEquals(bytes)
-            }
-        }
+        if (stuckWrites[destination]?.isActive == true) return false
+        val attempt = scope.async(ioDispatcher) { write(destination, bytes) && readsBackAs(destination, bytes) }
+        val verified = withTimeoutOrNull(writeTimeout) { attempt.await() }
+        if (verified == null) stuckWrites[destination] = attempt else stuckWrites.remove(destination)
         return verified ?: false
     }
 
@@ -317,17 +328,21 @@ class BackupManager(
         documents.openOutput(destination, "w")
     }
 
-    /** Lê no máximo [limit] bytes: o bastante para notar um documento maior do que devia. */
-    private fun readBack(destination: Uri, limit: Int): ByteArray? = try {
-        documents.openInput(destination)?.use { readAtMost(it, limit) }
+    /** Lê só um byte além do esperado: o bastante para notar um documento maior do que devia. */
+    private fun readsBackAs(destination: Uri, bytes: ByteArray): Boolean = try {
+        val read = documents.openInput(destination)?.use { readAtMost(it, limit = bytes.size + 1) }
+        read == null || read.contentEquals(bytes)
+    } catch (_: FileNotFoundException) {
+        // O documento não existe: não é o provedor que não deixa reler, é que nada ficou gravado.
+        false
     } catch (_: IOException) {
-        null
+        true
     } catch (_: SecurityException) {
-        null
+        true
     } catch (_: IllegalArgumentException) {
-        null
+        true
     } catch (_: UnsupportedOperationException) {
-        null
+        true
     }
 
     private fun releaseAccess(uri: Uri) {
@@ -340,7 +355,7 @@ class BackupManager(
         val DEFAULT_AUTO_DELAY: Duration = 2.seconds
 
         /** Bem acima do que qualquer gravação legítima de um arquivo de poucos kilobytes leva. */
-        private val WRITE_TIMEOUT: Duration = 90.seconds
+        val DEFAULT_WRITE_TIMEOUT: Duration = 90.seconds
         const val BACKUP_MIME_TYPE = "application/octet-stream"
 
         /** Igual ao `android:authorities` do provider no manifesto, depois do applicationId. */
@@ -350,6 +365,7 @@ class BackupManager(
         private const val SHARE_FOLDER = "share"
 
         private const val HEX = "0123456789abcdef"
+        private val FILE_STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm")
 
         /** SHA-256 em hexadecimal. É do arquivo já cifrado: não revela nada do conteúdo. */
         fun fingerprint(bytes: ByteArray): String {
