@@ -2,6 +2,7 @@ package io.github.danielfreitasdev.sigilo.ui.onboarding
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.getValue
@@ -22,6 +23,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,6 +56,7 @@ class OnboardingViewModel(
 
     private var measuredPassword by mutableStateOf<String?>(null)
     private var backup: ByteArray? = null
+    private var loading: Job? = null
     var backupName by mutableStateOf<String?>(null)
         private set
 
@@ -108,26 +111,46 @@ class OnboardingViewModel(
         }
     }
 
-    fun loadBackup(resolver: ContentResolver, uri: Uri, displayName: String) {
-        viewModelScope.launch {
-            val bytes = withContext(Dispatchers.IO) {
+    /**
+     * Lê o arquivo de backup escolhido. O arquivo pode vir de qualquer app (inclusive por "abrir
+     * com"), então tudo aqui é tratado como não confiável e fora da thread da interface: um
+     * provedor lento ou com defeito não pode travar nem derrubar a tela.
+     */
+    fun loadBackup(resolver: ContentResolver, uri: Uri) {
+        // Uma leitura lenta que ficou para trás não pode chegar depois e trocar o arquivo escolhido.
+        loading?.cancel()
+        loading = viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
                 try {
-                    resolver.openInputStream(uri)?.use(::readAtMostLimit)
+                    resolver.openInputStream(uri)?.use(::readAtMostLimit)?.let { bytes -> bytes to displayName(resolver, uri) }
                 } catch (_: IOException) {
                     null
-                } catch (_: SecurityException) {
+                } catch (_: RuntimeException) {
+                    // SecurityException, argumento inválido, ou o que mais um provedor alheio lançar.
                     null
                 }
             }
-            if (bytes == null || bytes.size > MAX_BACKUP_BYTES) {
+            if (loaded == null || loaded.first.size > MAX_BACKUP_BYTES) {
                 error = OnboardingError.UNREADABLE_FILE
             } else {
-                backup = bytes
-                backupName = displayName
+                backup = loaded.first
+                backupName = loaded.second
                 error = null
                 step = OnboardingStep.RESTORE
             }
         }
+    }
+
+    /** Nome do arquivo como o provedor o mostra; se ele não informar, o fim do endereço. */
+    private fun displayName(resolver: ContentResolver, uri: Uri): String {
+        val name = try {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst() && cursor.columnCount > 0) cursor.getString(0) else null
+            }
+        } catch (_: RuntimeException) {
+            null
+        }
+        return name ?: uri.lastPathSegment.orEmpty()
     }
 
     fun restore() {
@@ -146,7 +169,11 @@ class OnboardingViewModel(
                         clearSecrets()
                     }
 
-                    RestoreResult.WrongPassword -> error = OnboardingError.WRONG_BACKUP_PASSWORD
+                    RestoreResult.WrongPassword -> {
+                        error = OnboardingError.WRONG_BACKUP_PASSWORD
+                        // Como no desbloqueio: a senha recusada não fica no campo nem na memória.
+                        password.clearText()
+                    }
 
                     RestoreResult.InvalidFile -> error = OnboardingError.INVALID_BACKUP
 

@@ -1,8 +1,5 @@
 package io.github.danielfreitasdev.sigilo.ui.onboarding
 
-import android.content.ContentResolver
-import android.net.Uri
-import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -83,14 +80,14 @@ fun OnboardingScreen() {
         viewModel { OnboardingViewModel(container.vault, container.settings, container.biometrics, container.strength) }
     val context = LocalContext.current
     val pickBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) viewModel.loadBackup(context.contentResolver, uri, displayName(context.contentResolver, uri))
+        if (uri != null) viewModel.loadBackup(context.contentResolver, uri)
     }
     // Arquivo que chegou por "abrir com o Sigilo": vai direto para o passo de restauração.
     val incoming by container.incomingBackup.collectAsStateWithLifecycle()
     LaunchedEffect(incoming) {
         val uri = incoming ?: return@LaunchedEffect
         container.incomingBackup.value = null
-        viewModel.loadBackup(context.contentResolver, uri, displayName(context.contentResolver, uri))
+        viewModel.loadBackup(context.contentResolver, uri)
     }
     BackHandler(enabled = viewModel.step != OnboardingStep.WELCOME && !viewModel.busy) {
         viewModel.goTo(OnboardingStep.WELCOME)
@@ -136,20 +133,6 @@ fun OnboardingScreen() {
             }
         }
     }
-}
-
-/** Nome do arquivo como o provedor o mostra; se ele não informar, o fim do endereço. */
-private fun displayName(resolver: ContentResolver, uri: Uri): String {
-    val name = try {
-        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
-        }
-    } catch (_: SecurityException) {
-        null
-    } catch (_: IllegalArgumentException) {
-        null
-    }
-    return name ?: uri.lastPathSegment.orEmpty()
 }
 
 @Composable
