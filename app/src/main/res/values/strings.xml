@@ -286,6 +286,9 @@
     <string name="backup_file_name" translatable="false">sigilo-backup-%1$s.sgl</string>
     <string name="backup_saved">Backup salvo. Ele só abre com a senha mestra de hoje.</string>
     <string name="backup_failed">O backup NÃO foi salvo. Exporte de novo.</string>
+    <string name="auto_backup_enabled">Backup automático ligado. Cada mudança no cofre vai para o arquivo escolhido.</string>
+    <string name="auto_backup_setup_failed">Não deu para gravar no arquivo escolhido. O backup automático não mudou. Escolha outro lugar.</string>
+    <string name="auto_backup_failed">O backup automático falhou e a cópia está desatualizada. Confira o destino nos Ajustes.</string>
     <string name="settings_section_account">Geral</string>
     <string name="settings_offline">Sem acesso à internet</string>
     <string name="settings_offline_text">O app não tem a permissão de rede: o cofre não sai do aparelho.</string>

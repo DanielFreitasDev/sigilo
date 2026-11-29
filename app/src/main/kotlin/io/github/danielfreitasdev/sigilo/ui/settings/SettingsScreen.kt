@@ -48,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -69,7 +68,6 @@ import io.github.danielfreitasdev.sigilo.ui.LocalBackupPicker
 import io.github.danielfreitasdev.sigilo.ui.LocalSnackbar
 import io.github.danielfreitasdev.sigilo.ui.components.SigiloCard
 import io.github.danielfreitasdev.sigilo.ui.components.TintedIcon
-import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 private enum class Choice { AUTO_LOCK, CLIPBOARD, USERNAME, ABOUT }
@@ -78,7 +76,6 @@ private enum class Choice { AUTO_LOCK, CLIPBOARD, USERNAME, ABOUT }
 fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
     val container = LocalAppContainer.current
     val snackbar = LocalSnackbar.current
-    val resources = LocalResources.current
     val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
     val settings by container.settings.settings.collectAsStateWithLifecycle(AppSettings())
@@ -187,12 +184,8 @@ fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
         Section(R.string.settings_section_backup)
         SigiloCard {
             NavigationRow(Icons.Rounded.Save, stringResource(R.string.settings_backup), stringResource(R.string.settings_backup_text)) {
-                scope.launch {
-                    // Os bytes (já cifrados) ficam com o app, não com esta tela: o cofre pode trancar
-                    // enquanto o usuário escolhe a pasta e a gravação acontece do mesmo jeito.
-                    container.backupExport.prepare(container.vault.exportBackup())
-                    pickBackupDestination(resources.getString(R.string.backup_file_name, LocalDate.now(container.clock).toString()))
-                }
+                // O resultado do seletor vai direto ao BackupManager, que lê o cofre em disco na hora.
+                pickBackupDestination(container.backup.suggestedFileName())
             }
         }
 

@@ -12,6 +12,7 @@ Leia as entradas relacionadas à tarefa. Os detalhes ficam em `docs/learning/`.
 - [Lint barra APIs acima do minSdk e avisos são erro](docs/learning/gotcha-lint-apis-novas.md) — só o lint conhece o `minSdk` 31; `readNBytes` passou em tudo menos nele.
 - [Compose 1.13 exige compileSdk 37.1 ou mais novo](docs/learning/gotcha-compose-113-compilesdk.md) — plataforma 37.2 e `minorApiLevel` no Gradle.
 - [Spotless não vê mudança no .editorconfig](docs/learning/gotcha-spotless-configuration-cache.md) — rode com `--no-configuration-cache` depois de editar.
+- [FileProvider guarda a pasta entre testes do Robolectric](docs/learning/gotcha-fileprovider-robolectric.md) — limpe o `sCache` no `@Before`; senão o segundo teste de compartilhar falha.
 - [Tela padrão do Robolectric esconde botões](docs/learning/gotcha-robolectric-tela-pequena.md) — declare `qualifiers` de celular e role antes de clicar.
 
 ## Decisões de arquitetura

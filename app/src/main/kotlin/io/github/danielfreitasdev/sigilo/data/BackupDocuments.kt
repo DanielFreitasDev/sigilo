@@ -1,0 +1,89 @@
+package io.github.danielfreitasdev.sigilo.data
+
+import android.content.ContentResolver
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import java.io.FileNotFoundException
+import java.io.InputStream
+import java.io.OutputStream
+
+/**
+ * O que o backup usa da Storage Access Framework (os documentos que o usuário escolhe no seletor
+ * do sistema). Fica atrás deste contrato para os testes simularem provedores que gravam errado, não
+ * deixam reler ou perderam a permissão, coisas que um arquivo local nunca faz.
+ *
+ * As operações de leitura e gravação lançam como o `ContentResolver`: `IOException` (inclusive
+ * `FileNotFoundException`), `SecurityException`, `IllegalArgumentException` ou
+ * `UnsupportedOperationException`. Quem decide o que cada falha significa é o [BackupManager].
+ */
+interface BackupDocuments {
+    /** @param mode "wt" (gravar truncando) ou "w". `null` se o provedor não abriu. */
+    fun openOutput(uri: Uri, mode: String): OutputStream?
+
+    fun openInput(uri: Uri): InputStream?
+
+    /** Apaga o documento. Não lança: se não deu, devolve `false`. */
+    fun delete(uri: Uri): Boolean
+
+    /** Nome que o provedor mostra para o documento, ou `null` se ele não informar. */
+    fun displayName(uri: Uri): String?
+
+    /** Guarda a permissão de leitura e escrita para além desta execução do app. */
+    fun takePersistentAccess(uri: Uri)
+
+    /** Devolve a permissão guardada. Não lança se ela já não existir. */
+    fun releasePersistentAccess(uri: Uri)
+}
+
+class ContentResolverDocuments(context: Context) : BackupDocuments {
+    private val resolver: ContentResolver = context.contentResolver
+
+    override fun openOutput(uri: Uri, mode: String): OutputStream? = resolver.openOutputStream(uri, mode)
+
+    override fun openInput(uri: Uri): InputStream? = resolver.openInputStream(uri)
+
+    override fun delete(uri: Uri): Boolean = try {
+        DocumentsContract.deleteDocument(resolver, uri)
+    } catch (_: FileNotFoundException) {
+        // Já não existe: é o resultado desejado.
+        true
+    } catch (_: SecurityException) {
+        false
+    } catch (_: UnsupportedOperationException) {
+        // O provedor não permite apagar.
+        false
+    } catch (_: IllegalArgumentException) {
+        // Não é um documento que este app possa apagar.
+        false
+    }
+
+    override fun displayName(uri: Uri): String? = try {
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (column >= 0 && cursor.moveToFirst()) cursor.getString(column) else null
+        }
+    } catch (_: SecurityException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    } catch (_: UnsupportedOperationException) {
+        null
+    }
+
+    override fun takePersistentAccess(uri: Uri) = resolver.takePersistableUriPermission(uri, READ_WRITE)
+
+    override fun releasePersistentAccess(uri: Uri) {
+        try {
+            resolver.releasePersistableUriPermission(uri, READ_WRITE)
+        } catch (_: SecurityException) {
+            // Não havia permissão guardada (o usuário já a revogou, por exemplo): nada a devolver.
+        }
+    }
+
+    private companion object {
+        const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+    }
+}

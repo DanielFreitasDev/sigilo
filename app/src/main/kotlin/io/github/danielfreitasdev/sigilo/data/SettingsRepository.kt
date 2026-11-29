@@ -60,6 +60,23 @@ data class AppSettings(
     }
 }
 
+/**
+ * O que o backup precisa lembrar entre execuções. Nada secreto: a impressão digital é o SHA-256 do
+ * arquivo já cifrado e a URI aponta para um documento que o usuário escolheu.
+ */
+data class BackupPreferences(
+    /** Epoch em milissegundos do último backup conferido, manual ou automático. */
+    val lastBackupAt: Long? = null,
+    /** SHA-256 (hexadecimal) do arquivo do cofre copiado no último backup conferido. */
+    val fingerprint: String? = null,
+    /** Documento de destino do backup automático; `null` = desligado. */
+    val autoUri: String? = null,
+    val autoName: String? = null,
+    /** SHA-256 do que o destino automático recebeu por último, para saber se ele está em dia. */
+    val autoFingerprint: String? = null,
+    val autoFailed: Boolean = false
+)
+
 /** Chave do cofre cifrada pela chave biométrica do Android Keystore. Inútil sem a digital do dono. */
 class BiometricBlob(val iv: ByteArray, val ciphertext: ByteArray)
 
@@ -136,6 +153,50 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         it.remove(BLOCK_BOOT)
     }
 
+    val backup: Flow<BackupPreferences> = store.data.map { preferences ->
+        BackupPreferences(
+            lastBackupAt = preferences[BACKUP_AT],
+            fingerprint = preferences[BACKUP_FINGERPRINT],
+            autoUri = preferences[AUTO_URI],
+            autoName = preferences[AUTO_NAME],
+            autoFingerprint = preferences[AUTO_FINGERPRINT],
+            autoFailed = preferences[AUTO_FAILED] ?: false
+        )
+    }
+
+    /** Um backup (manual ou automático) foi gravado e conferido. */
+    suspend fun recordBackup(fingerprint: String, at: Long) = store.edit {
+        it[BACKUP_FINGERPRINT] = fingerprint
+        it[BACKUP_AT] = at
+    }
+
+    /** O destino do backup automático recebeu e conferiu o arquivo com esta impressão digital. */
+    suspend fun recordAutoBackup(fingerprint: String, at: Long) = store.edit {
+        it[BACKUP_FINGERPRINT] = fingerprint
+        it[BACKUP_AT] = at
+        it[AUTO_FINGERPRINT] = fingerprint
+        it[AUTO_FAILED] = false
+    }
+
+    suspend fun recordAutoBackupFailure() = store.edit { it[AUTO_FAILED] = true }
+
+    /** Liga o backup automático num destino que acabou de receber o primeiro backup conferido. */
+    suspend fun enableAutoBackup(uri: String, name: String, fingerprint: String, at: Long) = store.edit {
+        it[AUTO_URI] = uri
+        it[AUTO_NAME] = name
+        it[BACKUP_FINGERPRINT] = fingerprint
+        it[BACKUP_AT] = at
+        it[AUTO_FINGERPRINT] = fingerprint
+        it[AUTO_FAILED] = false
+    }
+
+    suspend fun disableAutoBackup() = store.edit {
+        it.remove(AUTO_URI)
+        it.remove(AUTO_NAME)
+        it.remove(AUTO_FINGERPRINT)
+        it.remove(AUTO_FAILED)
+    }
+
     /** Depois de uma reinicialização, a espera pendente recomeça a contar a partir de agora. */
     suspend fun restartBlockAfterReboot(elapsedNow: Long, bootCount: Int) {
         store.edit { preferences ->
@@ -160,5 +221,11 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val BLOCK_WAIT = longPreferencesKey("unlock_block_wait_millis")
         val BLOCK_STARTED = longPreferencesKey("unlock_block_started_elapsed")
         val BLOCK_BOOT = intPreferencesKey("unlock_block_boot_count")
+        val BACKUP_AT = longPreferencesKey("backup_last_at")
+        val BACKUP_FINGERPRINT = stringPreferencesKey("backup_fingerprint")
+        val AUTO_URI = stringPreferencesKey("auto_backup_uri")
+        val AUTO_NAME = stringPreferencesKey("auto_backup_name")
+        val AUTO_FINGERPRINT = stringPreferencesKey("auto_backup_fingerprint")
+        val AUTO_FAILED = booleanPreferencesKey("auto_backup_failed")
     }
 }

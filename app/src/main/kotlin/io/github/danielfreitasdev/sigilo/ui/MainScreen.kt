@@ -108,6 +108,9 @@ fun MainScreen() {
             AppNotice.RECOVERED_FROM_PREVIOUS_VERSION -> R.string.notice_recovered
             AppNotice.BACKUP_SAVED -> R.string.backup_saved
             AppNotice.BACKUP_FAILED -> R.string.backup_failed
+            AppNotice.AUTO_BACKUP_ENABLED -> R.string.auto_backup_enabled
+            AppNotice.AUTO_BACKUP_SETUP_FAILED -> R.string.auto_backup_setup_failed
+            AppNotice.AUTO_BACKUP_FAILED -> R.string.auto_backup_failed
             AppNotice.STORAGE_FAILED -> R.string.error_storage
             null -> return@LaunchedEffect
         }

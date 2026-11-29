@@ -11,7 +11,8 @@ import io.github.danielfreitasdev.sigilo.core.generator.PasswordGenerator
 import io.github.danielfreitasdev.sigilo.core.vault.VaultRepository
 import io.github.danielfreitasdev.sigilo.core.vault.VaultStorage
 import io.github.danielfreitasdev.sigilo.data.AndroidMonotonicClock
-import io.github.danielfreitasdev.sigilo.data.BackupExport
+import io.github.danielfreitasdev.sigilo.data.BackupManager
+import io.github.danielfreitasdev.sigilo.data.ContentResolverDocuments
 import io.github.danielfreitasdev.sigilo.data.MonotonicClock
 import io.github.danielfreitasdev.sigilo.data.SettingsRepository
 import io.github.danielfreitasdev.sigilo.data.StrengthService
@@ -30,7 +31,21 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Aviso que uma tela deixa para a próxima mostrar (ex.: o desbloqueio avisa a tela inicial). */
-enum class AppNotice { RECOVERED_FROM_PREVIOUS_VERSION, BACKUP_SAVED, BACKUP_FAILED, STORAGE_FAILED }
+enum class AppNotice {
+    RECOVERED_FROM_PREVIOUS_VERSION,
+    BACKUP_SAVED,
+    BACKUP_FAILED,
+    STORAGE_FAILED,
+
+    /** O primeiro backup no destino escolhido foi conferido e o automático está ligado. */
+    AUTO_BACKUP_ENABLED,
+
+    /** Não deu para gravar no destino escolhido; o backup automático não mudou. */
+    AUTO_BACKUP_SETUP_FAILED,
+
+    /** O cofre mudou e o destino do backup automático não recebeu a cópia. */
+    AUTO_BACKUP_FAILED
+}
 
 /**
  * Monta, uma única vez, os objetos que o app inteiro compartilha (injeção de dependência manual).
@@ -77,7 +92,7 @@ class AppContainer(
         appContext.getSystemService(PowerManager::class.java)?.isInteractive ?: true
     }
     val notices = MutableStateFlow<AppNotice?>(null)
-    val backupExport = BackupExport(appContext, scope, notices)
+    val backup = BackupManager(appContext, vault, settings, ContentResolverDocuments(appContext), scope, notices, clock)
 
     fun close() = scope.cancel()
 }

@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
     // enquanto o usuário escolhe onde salvar.
     private val backupDestinationPicker =
         registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { destination ->
-            (application as SigiloApp).container.backupExport.onDestinationChosen(destination)
+            (application as SigiloApp).container.backup.exportTo(destination)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {

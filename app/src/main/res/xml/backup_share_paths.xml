@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Única pasta que o FileProvider expõe: a cópia temporária do backup cifrado que o usuário manda
+    para outro aparelho. O cofre em si (filesDir) nunca fica ao alcance de outro app.
+-->
+<paths>
+    <cache-path name="share" path="share/" />
+</paths>

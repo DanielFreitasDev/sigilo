@@ -1,9 +1,11 @@
 package io.github.danielfreitasdev.sigilo.testing
 
 import android.app.Activity
+import android.net.Uri
 import io.github.danielfreitasdev.sigilo.core.crypto.Argon2idFunction
 import io.github.danielfreitasdev.sigilo.core.crypto.BouncyCastleArgon2id
 import io.github.danielfreitasdev.sigilo.core.crypto.KdfParams
+import io.github.danielfreitasdev.sigilo.data.BackupDocuments
 import io.github.danielfreitasdev.sigilo.data.BiometricBlob
 import io.github.danielfreitasdev.sigilo.data.MonotonicClock
 import io.github.danielfreitasdev.sigilo.data.SettingsRepository
@@ -11,10 +13,18 @@ import io.github.danielfreitasdev.sigilo.security.BiometricAvailability
 import io.github.danielfreitasdev.sigilo.security.BiometricEnrollResult
 import io.github.danielfreitasdev.sigilo.security.BiometricUnlock
 import io.github.danielfreitasdev.sigilo.security.BiometricUnlockResult
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -90,5 +100,75 @@ class FakeBiometrics(var availability: BiometricAvailability = BiometricAvailabi
     override suspend fun disable() {
         storedKey = null
         settings.clearBiometricBlob()
+    }
+}
+
+/**
+ * Provedor de documentos de mentira (o papel do Google Drive, do Nextcloud ou do armazenamento
+ * local no seletor do sistema). Cada chave liga um defeito que um provedor real pode ter.
+ */
+class FakeDocuments : BackupDocuments {
+    val contents = ConcurrentHashMap<Uri, ByteArray>()
+    val persisted: MutableSet<Uri> = ConcurrentHashMap.newKeySet()
+    val revoked: MutableSet<Uri> = ConcurrentHashMap.newKeySet()
+    val deleted = CopyOnWriteArrayList<Uri>()
+    val modes = CopyOnWriteArrayList<String>()
+
+    /** Grava um byte trocado. */
+    @Volatile var corruptsWrites = false
+
+    /** Não trunca: se o conteúdo novo for menor, sobra o final do antigo. */
+    @Volatile var ignoresTruncation = false
+
+    /** Não deixa ler de volta. */
+    @Volatile var unreadable = false
+
+    /** Recusa o modo "wt". */
+    @Volatile var rejectsTruncateMode = false
+
+    /** Falha no meio da gravação. */
+    @Volatile var failsWrites = false
+
+    override fun openOutput(uri: Uri, mode: String): OutputStream {
+        if (uri in revoked) throw SecurityException("permissão revogada")
+        if (mode == "wt" && rejectsTruncateMode) throw IllegalArgumentException("modo não suportado: $mode")
+        modes += mode
+        return object : ByteArrayOutputStream() {
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                if (failsWrites) throw IOException("o provedor caiu no meio da gravação")
+                super.write(b, off, len)
+            }
+
+            override fun close() {
+                val written = toByteArray()
+                if (corruptsWrites && written.isNotEmpty()) written[written.size / 2] = (written[written.size / 2].toInt() xor 1).toByte()
+                val old = contents[uri] ?: ByteArray(0)
+                contents[uri] =
+                    if (ignoresTruncation && old.size > written.size) written + old.copyOfRange(written.size, old.size) else written
+            }
+        }
+    }
+
+    override fun openInput(uri: Uri): InputStream {
+        if (uri in revoked) throw SecurityException("permissão revogada")
+        if (unreadable) throw UnsupportedOperationException("este provedor não deixa ler")
+        return ByteArrayInputStream(contents[uri] ?: throw FileNotFoundException(uri.toString()))
+    }
+
+    override fun delete(uri: Uri): Boolean {
+        deleted += uri
+        contents.remove(uri)
+        return true
+    }
+
+    override fun displayName(uri: Uri): String = uri.lastPathSegment.orEmpty()
+
+    override fun takePersistentAccess(uri: Uri) {
+        if (uri in revoked) throw SecurityException("permissão revogada")
+        persisted += uri
+    }
+
+    override fun releasePersistentAccess(uri: Uri) {
+        persisted -= uri
     }
 }

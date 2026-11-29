@@ -41,6 +41,21 @@
         <receiver
             android:name=".security.ClipboardClearReceiver"
             android:exported="false" />
+
+        <!--
+            Entrega a outro app a cópia temporária do backup cifrado ("Enviar para outro aparelho").
+            Não exportado: ninguém o acessa por conta própria; só lê quem recebe o intent de
+            compartilhamento, que concede leitura àquele arquivo e a nada mais.
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.backup"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/backup_share_paths" />
+        </provider>
     </application>
 
 </manifest>
