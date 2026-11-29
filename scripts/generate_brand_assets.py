@@ -8,7 +8,7 @@ que precisa existir como arquivo:
 
   - o ícone do aplicativo: o fundo e a versão monocromática em vetor, e o desenho principal como
     imagem em cada densidade de tela (um vetor com milhares de pontos pesa para o Android abrir);
-  - o ícone da tela de abertura, nos temas claro e escuro;
+  - o ícone da tela de abertura, em vetor, nos temas claro e escuro;
   - o banner e o ícone usados no README.
 
 Se a geometria mudar em Guilloche.kt ou Seal.kt, mude aqui também e rode de novo:
@@ -182,6 +182,70 @@ def write_vectors() -> None:
     mono += f'    <path\n        android:fillColor="#000000"\n        android:fillType="evenOdd"\n        android:pathData="{silhouette}" />\n</vector>\n'
     (RES / "drawable/ic_launcher_monochrome.xml").write_text(mono, encoding="utf-8")
 
+    # Tela de abertura: o selo nas cores de cada tema, para emendar com o selo da tela seguinte. O
+    # Android desenha este ícone bem maior que o do aplicativo (288 dp), e uma imagem ampliada
+    # sairia borrada; em vetor, só com o selo (sem as faixas de guilhochê), fica nítido e leve.
+    (RES / "drawable/ic_splash.xml").write_text(splash_vector(LIGHT), encoding="utf-8")
+    night = RES / "drawable-night"
+    night.mkdir(exist_ok=True)
+    (night / "ic_splash.xml").write_text(splash_vector(DARK), encoding="utf-8")
+
+
+def splash_vector(palette) -> str:
+    """O selo, sozinho, dentro do círculo de 2/3 que a tela de abertura garante visível."""
+    radius = 25.0
+    seal = palette["seal"]
+    ink = palette["ink"]
+    outline = seal_arcs(C, C, radius)
+    head_y, head_radius, stem = keyhole(radius)
+    stem_path = "M" + "L".join(f"{C + x:.1f},{C + y:.1f}" for x, y in stem) + "z"
+    light_x, light_y, light_r = C - radius * 0.38, C - radius * 0.46, radius * 0.95
+    return VECTOR_HEADER + f"""    <path android:pathData="{outline}">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="{C + radius}"
+                android:endY="{C + radius}"
+                android:startX="{C - radius}"
+                android:startY="{C - radius}"
+                android:type="linear">
+                <item android:color="{seal[0]}" android:offset="0" />
+                <item android:color="{seal[1]}" android:offset="0.5" />
+                <item android:color="{seal[2]}" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <group>
+        <clip-path android:pathData="{outline}" />
+        <path android:pathData="{circle_data(light_x, light_y, light_r)}">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="{light_x:.1f}"
+                    android:centerY="{light_y:.1f}"
+                    android:gradientRadius="{light_r:.1f}"
+                    android:type="radial">
+                    <item android:color="#6BFFFFFF" android:offset="0" />
+                    <item android:color="#00FFFFFF" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+    <path
+        android:pathData="{seal_arcs(C, C, radius * 0.84)}"
+        android:strokeAlpha="0.26"
+        android:strokeColor="{ink}"
+        android:strokeWidth="{radius * 0.028:.2f}" />
+    <path
+        android:fillColor="{ink}"
+        android:pathData="{circle_data(C, C + head_y, head_radius)}" />
+    <path
+        android:fillColor="{ink}"
+        android:pathData="{stem_path}"
+        android:strokeColor="{ink}"
+        android:strokeLineJoin="round"
+        android:strokeWidth="{head_radius * 0.26:.2f}" />
+</vector>
+"""
+
 
 # --- Imagens do README ----------------------------------------------------------------------------
 def write_images() -> None:
@@ -328,12 +392,7 @@ def write_images() -> None:
     def android_icons():
         """Desenha uma vez bem grande e reduz para cada densidade, para as linhas finas saírem suaves."""
         master = 108 * 16
-        sources = {
-            ("mipmap", "ic_launcher_foreground"): icon_mark(master, DARK, with_glow=True),
-            # Tela de abertura: o selo nas cores de cada tema, para emendar com o da tela seguinte.
-            ("drawable", "ic_splash"): icon_mark(master, LIGHT, with_glow=False),
-            ("drawable-night", "ic_splash"): icon_mark(master, DARK, with_glow=False),
-        }
+        sources = {("mipmap", "ic_launcher_foreground"): icon_mark(master, DARK, with_glow=True)}
         for (folder, name), image in sources.items():
             for density, factor in DENSITIES.items():
                 target = RES / f"{folder}-{density}"
