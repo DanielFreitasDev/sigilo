@@ -36,9 +36,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Situação do backup, para as telas. Vale com o cofre trancado ou aberto. */
 data class BackupStatus(
@@ -273,10 +275,17 @@ class BackupManager(
      * Grava [bytes] em [destination] e confere relendo. Releitura impossível (o provedor não deixa
      * ler de volta) conta como gravado: limitação do provedor não pode virar alarme falso.
      */
-    private suspend fun writeVerified(destination: Uri, bytes: ByteArray): Boolean = withContext(ioDispatcher) {
-        if (!write(destination, bytes)) return@withContext false
-        val readBack = readBack(destination, limit = bytes.size + 1) ?: return@withContext true
-        readBack.contentEquals(bytes)
+    private suspend fun writeVerified(destination: Uri, bytes: ByteArray): Boolean {
+        // Um provedor travado (a nuvem sem resposta, por exemplo) não pode segurar para sempre a
+        // vez de gravar: passado o limite, a tentativa conta como falha e a próxima pode acontecer.
+        val verified = withTimeoutOrNull(WRITE_TIMEOUT) {
+            runInterruptible(ioDispatcher) {
+                if (!write(destination, bytes)) return@runInterruptible false
+                val readBack = readBack(destination, limit = bytes.size + 1) ?: return@runInterruptible true
+                readBack.contentEquals(bytes)
+            }
+        }
+        return verified ?: false
     }
 
     private fun write(destination: Uri, bytes: ByteArray): Boolean = try {
@@ -329,6 +338,9 @@ class BackupManager(
 
     companion object {
         val DEFAULT_AUTO_DELAY: Duration = 2.seconds
+
+        /** Bem acima do que qualquer gravação legítima de um arquivo de poucos kilobytes leva. */
+        private val WRITE_TIMEOUT: Duration = 90.seconds
         const val BACKUP_MIME_TYPE = "application/octet-stream"
 
         /** Igual ao `android:authorities` do provider no manifesto, depois do applicationId. */
