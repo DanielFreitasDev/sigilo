@@ -314,7 +314,7 @@
     <string name="settings_about">Sobre o Sigilo</string>
     <string name="settings_version">Versão %1$s</string>
     <string name="settings_about_title">Sigilo %1$s</string>
-    <string name="settings_about_text">Cofre de senhas local e offline.\n\nCriptografia: a senha mestra passa pelo Argon2id (64 MiB, 3 iterações) e protege a chave do cofre; o conteúdo é cifrado com AES-256-GCM. A biometria usa uma chave do Android Keystore que só funciona com a sua digital.\n\nBibliotecas de código aberto: Jetpack Compose e AndroidX (Apache 2.0), Kotlin e kotlinx (Apache 2.0), Bouncy Castle (MIT), zxcvbn4j (MIT), dicionários pt-BR do zxcvbn-ts (MIT; palavras comuns derivadas do OpenSubtitles via OPUS, ODC-BY), fontes Manrope e JetBrains Mono (SIL OFL 1.1).</string>
+    <string name="settings_about_text">Cofre de senhas local e offline.\n\nCriptografia: a senha mestra passa pelo Argon2id (64 MiB, 3 iterações) e protege a chave do cofre; o conteúdo é cifrado com AES-256-GCM. A biometria usa uma chave do Android Keystore que só funciona com a sua digital.\n\nBibliotecas de código aberto: Jetpack Compose e AndroidX (Apache 2.0), Kotlin e kotlinx (Apache 2.0), Haze (Apache 2.0), Bouncy Castle (MIT), argon2kt (MIT), zxcvbn4j (MIT), dicionários pt-BR do zxcvbn-ts (MIT; palavras comuns derivadas do OpenSubtitles via OPUS, ODC-BY), fontes Fraunces, Manrope e JetBrains Mono (SIL OFL 1.1).</string>
 
     <!-- Troca da senha mestra -->
     <string name="master_change_intro">A senha mestra nova passa a valer para abrir o app. Backups antigos continuam abrindo com a senha da época em que foram feitos.</string>
