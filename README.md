@@ -1,14 +1,17 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="Sigilo: cofre de senhas offline para Android" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.webp">
+    <img src="docs/assets/banner-light.webp" alt="Sigilo: cofre de senhas offline para Android, com o selo de jade e a fechadura ao centro" width="100%">
+  </picture>
 </p>
 
 <p align="center">
   <a href="https://github.com/DanielFreitasDev/sigilo/actions/workflows/ci.yml"><img src="https://github.com/DanielFreitasDev/sigilo/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/DanielFreitasDev/sigilo/releases/latest"><img src="https://img.shields.io/github/v/release/DanielFreitasDev/sigilo?color=7C5CFF&label=vers%C3%A3o" alt="Última versão"></a>
+  <a href="https://github.com/DanielFreitasDev/sigilo/releases/latest"><img src="https://img.shields.io/github/v/release/DanielFreitasDev/sigilo?color=0E6B4E&label=vers%C3%A3o" alt="Última versão"></a>
   <img src="https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white" alt="Android 12 ou mais novo">
   <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.4">
-  <img src="https://img.shields.io/badge/internet-nenhuma-0A8A5F" alt="Sem acesso à internet">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-22D3EE" alt="Licença MIT"></a>
+  <img src="https://img.shields.io/badge/internet-nenhuma-0E6B4E" alt="Sem acesso à internet">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-7FDDB6" alt="Licença MIT"></a>
 </p>
 
 <p align="center">
@@ -19,22 +22,23 @@
 <p align="center">
   <a href="#instalar">Instalar</a> ·
   <a href="#o-que-ele-faz">Recursos</a> ·
+  <a href="#identidade">Identidade</a> ·
   <a href="#segurança">Segurança</a> ·
-  <a href="#backup-e-restauração">Backup</a> ·
+  <a href="#backup-e-troca-de-aparelho">Backup</a> ·
   <a href="#desenvolver">Desenvolver</a>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/claro-boas-vindas.png" width="23%" alt="Tela de boas-vindas">
-  <img src="docs/screenshots/claro-cofre.png" width="23%" alt="Lista do cofre com um item perto do vencimento">
-  <img src="docs/screenshots/claro-detalhe.png" width="23%" alt="Detalhe de um item com força da senha, validade e histórico">
-  <img src="docs/screenshots/claro-sugestoes.png" width="23%" alt="Sugestões de senha construídas sobre uma palavra">
+  <img src="docs/screenshots/escuro-desbloqueio.webp" width="23%" alt="Tela de desbloqueio no tema escuro, com o selo de jade e o campo da senha mestra">
+  <img src="docs/screenshots/escuro-cofre.webp" width="23%" alt="Lista do cofre no tema escuro, com um selo de guilhochê diferente em cada item">
+  <img src="docs/screenshots/escuro-detalhe.webp" width="23%" alt="Detalhe de um item no tema escuro, com força da senha, validade e histórico">
+  <img src="docs/screenshots/escuro-gerador.webp" width="23%" alt="Gerador de senhas no tema escuro, com os níveis de dificuldade e a nota de força">
 </p>
 <p align="center">
-  <img src="docs/screenshots/escuro-desbloqueio.png" width="23%" alt="Tela de desbloqueio no tema escuro">
-  <img src="docs/screenshots/escuro-cofre.png" width="23%" alt="Lista do cofre no tema escuro">
-  <img src="docs/screenshots/escuro-detalhe.png" width="23%" alt="Detalhe de um item no tema escuro">
-  <img src="docs/screenshots/escuro-ajustes.png" width="23%" alt="Ajustes no tema escuro">
+  <img src="docs/screenshots/claro-boas-vindas.webp" width="23%" alt="Tela de boas-vindas no tema claro">
+  <img src="docs/screenshots/claro-cofre.webp" width="23%" alt="Lista do cofre no tema claro, com um item perto do vencimento">
+  <img src="docs/screenshots/claro-detalhe.webp" width="23%" alt="Detalhe de um item no tema claro, com o histórico de senhas">
+  <img src="docs/screenshots/claro-ajustes.webp" width="23%" alt="Ajustes no tema claro, com a seção Backup e troca de aparelho">
 </p>
 
 ## Por que existe
@@ -57,7 +61,8 @@ prazo está chegando e sugere a próxima.
 | **Sugestões com palavra** | A partir de uma palavra sua, com trocadilhos: `cachorro` vira `C@ch0rr0` mais um trecho aleatório. |
 | **Força de verdade** | Nota e tempo estimado de quebra, reconhecendo palavras em português, nomes e trocadilhos previsíveis. |
 | **Senha mestra ou biometria** | A digital abre o cofre por uma chave guardada no chip de segurança do aparelho. |
-| **Backup cifrado** | Um arquivo que só abre com a sua senha mestra, para guardar onde quiser. |
+| **Backup automático** | Um arquivo cifrado, regravado a cada mudança do cofre e conferido depois de gravar. |
+| **Troca de aparelho** | O mesmo arquivo restaura o cofre num celular novo. |
 | **Claro e escuro** | Dois temas, com a mesma identidade. |
 
 ### Como fica a troca de senha
@@ -71,26 +76,52 @@ prazo está chegando e sugere a próxima.
 A senha nova só é copiada depois de salva. Assim, se o cofre trancar enquanto você está no outro
 app, nada se perde.
 
+## Identidade
+
+"Sigilo" vem do latim *sigillum*, o pequeno selo que lacrava as cartas. A marca é o **selo de jade**:
+um disco de borda ondulada com uma fechadura, cercado por **guilhochê**, o desenho de linhas finas
+entrelaçadas das cédulas e dos passaportes, criado para dificultar a falsificação.
+
+- **Um selo por item.** Cada item do cofre ganha um guilhochê gerado a partir do nome dele. O mesmo
+  nome dá sempre o mesmo desenho, então dá para reconhecer um item sem depender de cor.
+- **Uma cor de marca.** O jade, sobre neutros. O âmbar sinaliza atenção e o vermelho, perigo. Fora
+  isso só a nota de força (do vermelho ao jade) e a cor dos números e símbolos de uma senha usam
+  outras cores. Os pares de texto e fundo das telas são medidos contra a WCAG 2.2 (norma de
+  acessibilidade): 4,5:1 de contraste para texto.
+- **Três fontes, dentro do app**, porque ele não tem internet para baixá-las: Fraunces (com
+  serifa) nos títulos, Manrope na interface e JetBrains Mono nas senhas.
+- **Barras de vidro fosco** flutuam sobre o conteúdo, com a navegação em cápsula e o botão
+  **Nova senha** ao lado dela.
+
+O ícone do app, a tela de abertura e as imagens deste README saem de
+`scripts/generate_brand_assets.py`, com a mesma geometria que o app desenha em tempo real.
+
 ## Segurança
 
 ```mermaid
 flowchart LR
     S["Senha mestra"] -- "Argon2id<br>64 MiB · 3 iterações" --> K["Chave da senha"]
     K -- "abre" --> V["Chave do cofre<br>32 bytes aleatórios"]
-    B["Digital"] -- "Android Keystore<br>(StrongBox, se houver)" --> V
+    B["Digital"] -- "Android Keystore<br>(StrongBox ou TEE)" --> V
     V -- "AES-256-GCM" --> C[("Itens, senhas<br>e históricos")]
 ```
 
 - **Sem internet.** O app não declara a permissão `INTERNET`: o próprio Android o impede de abrir
-  qualquer conexão.
+  qualquer conexão. Ele declara só duas permissões: `USE_BIOMETRIC` (digital) e
+  `HIDE_OVERLAY_WINDOWS` (veja "Discreto").
 - **Tudo cifrado.** Nem o nome dos itens fica em claro. Um bit alterado no arquivo é detectado.
 - **Biometria amarrada à criptografia.** A chave só funciona logo depois de uma digital válida, e é
-  invalidada se alguém cadastrar uma digital nova no aparelho.
+  invalidada se alguém cadastrar uma digital nova no aparelho. Ela fica no chip de segurança
+  dedicado (StrongBox) quando o aparelho tem; se o chip falhar, cai para o ambiente seguro padrão
+  do processador (TEE).
 - **Tranca sozinho.** Ao ficar em segundo plano (1 minuto por padrão) e na hora quando a tela apaga.
+  O prazo é conferido também por um relógio que continua contando com o aparelho dormindo.
 - **Freio contra palpites.** Depois de quatro erros, cada nova tentativa impõe uma espera crescente,
   medida por um relógio que não se altera mudando a hora do aparelho.
 - **Discreto.** Bloqueia capturas de tela, limpa a área de transferência e fica fora do
-  preenchimento automático e do backup do Google.
+  preenchimento automático e do backup do Google. A limpeza da área de transferência continua
+  valendo mesmo se o Android encerrar o app, e o app pede ao Android que nenhum outro app desenhe
+  por cima das telas dele.
 
 O modelo de ameaças completo, incluindo **o que o app não consegue proteger**, está em
 [docs/SEGURANCA.md](docs/SEGURANCA.md). Para relatar uma falha, veja [SECURITY.md](SECURITY.md).
@@ -107,13 +138,42 @@ O modelo de ameaças completo, incluindo **o que o app não consegue proteger**,
 
 Requer Android 12 ou mais novo.
 
-## Backup e restauração
+## Backup e troca de aparelho
 
-Em **Ajustes → Exportar backup cifrado** o app grava um arquivo `.sgl` onde você escolher. Ele é o
-próprio cofre cifrado: só abre com a senha mestra que valia no momento da exportação.
+O backup é o próprio arquivo do cofre, com extensão `.sgl`. Ele só abre com a **senha mestra que
+valia quando foi feito**. Por isso pode ficar em qualquer lugar.
 
-Para restaurar (celular novo, por exemplo), instale o app e escolha **Restaurar um backup** na
-primeira tela.
+> [!IMPORTANT]
+> O Android não avisa nenhum app antes de uma formatação. A única proteção é manter o backup em
+> dia. A tela inicial avisa quando nunca houve backup, quando há alterações que ainda não estão
+> nele e quando o backup automático falhou.
+
+Em **Ajustes → Backup e troca de aparelho**:
+
+- **Backup automático.** Você escolhe um arquivo de destino uma vez, pelo seletor de arquivos do
+  Android. O app o regrava a cada mudança no cofre, com cerca de 2 segundos de atraso para juntar
+  alterações seguidas. Fica sempre uma única cópia, a mais recente: não há histórico de versões do
+  backup. O app continua sem internet. Se o arquivo estiver numa pasta do Google Drive, quem o
+  envia para a nuvem é o app do Drive.
+- **Salvar uma cópia agora.** Exportação manual para um arquivo à sua escolha.
+- **Enviar para outro aparelho.** Passa o arquivo cifrado pelo compartilhamento do Android (Quick
+  Share, por exemplo). Enviar não conta como backup, porque o app não sabe se o arquivo chegou.
+
+Toda gravação de backup é lida de volta e comparada byte a byte com o cofre; só então conta como
+backup. Se o provedor do destino não permitir a releitura, a gravação vale sem essa conferência.
+
+### Trocar de celular
+
+1. No aparelho antigo, confira em **Ajustes** se o último backup é recente e use **Enviar para
+   outro aparelho** (ou **Salvar uma cópia agora** e leve o arquivo como preferir).
+2. No aparelho novo, instale o Sigilo (veja [Instalar](#instalar)).
+3. Toque no arquivo recebido e escolha **Restaurar backup do Sigilo**, ou abra o app e escolha
+   **Restaurar um backup** na primeira tela.
+4. Digite a senha mestra que valia quando o backup foi feito.
+
+A restauração só acontece num Sigilo que ainda não tem cofre. Depois dela, o app oferece ativar a
+digital de novo, e o backup automático precisa ser configurado outra vez neste aparelho: o destino
+dele não viaja no arquivo.
 
 ## Perguntas frequentes
 
@@ -123,7 +183,12 @@ os dados do app nas configurações do Android e restaure esse backup.
 
 **Por que não sincroniza na nuvem?**
 Dá para sincronizar com segurança, mas um servidor é mais uma peça para manter e atacar, e exigiria
-dar ao app acesso à internet. O backup em arquivo entrega a recuperação sem nada disso.
+dar ao app acesso à internet. O backup automático em arquivo entrega a recuperação sem nada disso. Se
+você quiser a cópia na nuvem, aponte o destino para uma pasta que o app do seu provedor sincronize.
+
+**Troquei a senha mestra. Meus backups antigos ainda abrem?**
+Sim, com a senha da época em que foram feitos. O backup automático passa a gravar o cofre com a
+senha nova.
 
 **As senhas construídas com uma palavra são seguras?**
 Menos que as aleatórias, e o app mostra isso: elas são medidas supondo que o atacante conhece a
@@ -136,23 +201,36 @@ trocadilhos comuns. Tamanho e variedade de caracteres, sozinhos, enganam.
 ## Desenvolver
 
 Pré-requisitos: JDK 17 ou mais novo (validado com o 25) e o Android SDK com a plataforma 37.2.
+O script da identidade, opcional, precisa de Python 3 e do Pillow.
 
 ```bash
 ./gradlew :app:assembleDebug                 # APK de desenvolvimento
 ./gradlew spotlessCheck :core:test :app:testDebugUnitTest :app:lintDebug   # verificação completa
 ./gradlew :app:connectedDebugAndroidTest     # testes que precisam de emulador ou aparelho
 ./gradlew spotlessApply                      # formata o código
+python3 scripts/generate_brand_assets.py     # regera ícone, tela de abertura e imagens do README
 ```
 
 O projeto tem dois módulos:
 
 - **`core/`**: Kotlin puro, sem Android. Criptografia, formato do cofre, gerador e medidor de força.
   Tudo aqui é testado direto na JVM.
-- **`app/`**: o aplicativo Android em Jetpack Compose, a biometria e a integração com o sistema.
+- **`app/`**: o aplicativo Android em Jetpack Compose, a biometria e a integração com o sistema. A
+  identidade visual fica em `ui/theme/` (cores e fontes), `ui/brand/` (selo e guilhochê) e
+  `ui/components/` (barras de vidro, botões e controles).
 
 Os testes cobrem o formato do arquivo (inclusive adulteração byte a byte), o vetor oficial do
-Argon2id, a recuperação de arquivo corrompido, o gerador, o medidor de força e os fluxos de tela de
-ponta a ponta.
+Argon2id, a recuperação de arquivo corrompido, o gerador, o medidor de força, o backup e os fluxos
+de tela de ponta a ponta. Um cofre gravado pela 1.0.0 fica guardado em
+`core/src/test/resources/fixtures/`, como prova de que as versões novas continuam abrindo o que a
+antiga gravou.
+
+A legibilidade também é testada: cada tela é desenhada nos dois temas e o contraste de cada texto
+é medido na imagem, contra o fundo que ele tem atrás. Outro teste amplia a fonte do sistema para
+200% e confere que nenhum rótulo curto é cortado.
+
+Se a geometria do selo mudar em `ui/brand/`, mude também `scripts/generate_brand_assets.py` e
+rode-o de novo: é ele que gera o ícone, a tela de abertura e as imagens do README.
 
 ### Gerar a versão de release
 
@@ -185,6 +263,7 @@ Somente versões estáveis, conferidas no Maven oficial em 29/11/2026.
 | Jetpack Compose (BOM) / Material 3 | 2026.11.01 / 1.5.0 |
 | Navigation 3 | 1.2.2 |
 | DataStore | 1.3.0 |
+| Haze (vidro fosco) | 2.1.0 |
 | argon2kt / Bouncy Castle | 1.6.0 / 1.87 |
 | zxcvbn4j | 1.9.0 |
 | Robolectric | 4.18.1 |
@@ -194,6 +273,6 @@ Somente versões estáveis, conferidas no Maven oficial em 29/11/2026.
 [MIT](LICENSE).
 
 Componentes de terceiros: Jetpack Compose, AndroidX, Kotlin e kotlinx (Apache 2.0); Bouncy Castle,
-argon2kt e zxcvbn4j (MIT); dicionários em português do zxcvbn-ts (MIT, com palavras comuns derivadas
-do OpenSubtitles via OPUS, ODC-BY); fontes Manrope e JetBrains Mono (SIL OFL 1.1). Os textos estão
-em [licenses/](licenses/).
+argon2kt e zxcvbn4j (MIT); Haze (Apache 2.0); dicionários em português do zxcvbn-ts (MIT, com palavras
+comuns derivadas do OpenSubtitles via OPUS, ODC-BY); fontes Fraunces, Manrope e JetBrains Mono (SIL
+OFL 1.1). Os textos das licenças das fontes e dos dicionários estão em [licenses/](licenses/).
