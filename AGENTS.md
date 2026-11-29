@@ -14,6 +14,8 @@ Run from the repository root. All verified on 2026-11-29 with JDK 25 and Gradle 
 - Device tests (emulator or phone attached): `./gradlew :app:connectedDebugAndroidTest`
 - Format: `./gradlew spotlessApply` (add `--no-configuration-cache` after editing `.editorconfig`)
 - Signed release: `./gradlew :app:assembleRelease` (needs `keystore.properties`, see README)
+- Brand assets (launcher icon, splash, README images): `python3 scripts/generate_brand_assets.py`
+  (needs Pillow)
 
 Do not use `./gradlew check` or `test`: they also run the release unit-test variant, which lacks the
 debug-only test activity and fails for a reason unrelated to the code.
@@ -23,7 +25,11 @@ debug-only test activity and fails for a reason unrelated to the code.
 - `core/` is pure Kotlin with no Android dependency: crypto (`crypto/`), the vault repository and
   atomic storage (`vault/`), the entry model, the password generator and the strength estimator.
 - `app/` is the Android application: Compose UI under `ui/`, Keystore biometrics, native Argon2id,
-  auto-lock and clipboard under `security/`, preferences under `data/`.
+  auto-lock and clipboard under `security/`, preferences and backup (`BackupManager`) under `data/`.
+- `ui/theme/` holds colors and fonts, `ui/brand/` the seal and guilloche geometry, `ui/components/`
+  the shared widgets (`FloatingScaffold`, glass bars, buttons, controls).
+- `scripts/generate_brand_assets.py` repeats the `ui/brand/` geometry to produce the launcher icon,
+  the splash icon and the README images. Change both together.
 - `AppContainer` wires everything by hand (no DI framework). Tests build their own container.
 
 ## Conventions and constraints
@@ -36,10 +42,23 @@ debug-only test activity and fails for a reason unrelated to the code.
   live in ViewModels as `TextFieldState` and are cleared after use.
 - The vault file format is versioned (`VaultFile`). Changing it requires a new format version and a
   reader for the old one; existing vaults and backups must keep opening.
+- Identity: one brand color (jade); amber means attention and red means danger. Every new
+  text/background pair goes into `contrastPairs` in `ui/theme/Color.kt` so the contrast test covers
+  it in both themes. Default text color comes from the theme (`LocalContentColor`); never rely on
+  Compose's own default, which is black. Check new screens visually in light and dark, and with
+  the system font at 200% (`adb shell settings put system font_scale 2.0`).
+- The primary action of a form screen goes in the `dock` of `FloatingScaffold`. Fonts are bundled
+  in `res/font` (the app has no network).
+- The manifest declares exactly two permissions: `USE_BIOMETRIC` and `HIDE_OVERLAY_WINDOWS`. Adding
+  another needs a reason in `docs/SEGURANCA.md`.
+- `core/src/test/resources/fixtures/vault-1.0.0.sgl` was written by 1.0.0 and proves old vaults still
+  open. Never regenerate it.
 - Only stable dependency versions (no alpha, beta or RC), pinned in `gradle/libs.versions.toml`.
 - Lint runs with warnings as errors and the Kotlin compiler with `allWarningsAsErrors`.
 - Behaviour that needs a real Android (Keystore, native Argon2id, biometrics) is validated on an
   emulator; `docs/learning/reference-validacao-no-emulador.md` has the commands.
+- A `git worktree` created for an agent starts from `origin/main`, not from local commits that were
+  not pushed. Run `git merge --ff-only <commit>` right after creating it and check `git log -1`.
 - No commit, push, release or signing-key operation unless the task asks for it. The release
   signing key lives outside the repository (see `docs/learning/reference-chave-de-assinatura.md`).
 
