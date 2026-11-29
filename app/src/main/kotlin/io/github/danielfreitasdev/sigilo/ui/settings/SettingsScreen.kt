@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.danielfreitasdev.sigilo.BuildConfig
 import io.github.danielfreitasdev.sigilo.R
 import io.github.danielfreitasdev.sigilo.data.AppSettings
@@ -90,6 +91,9 @@ fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
     val scope = rememberCoroutineScope()
     val settings by container.settings.settings.collectAsStateWithLifecycle(AppSettings())
     var dialog by remember { mutableStateOf<Choice?>(null) }
+    val masterPasswordGate = viewModel {
+        ConfirmMasterPasswordViewModel(container.vault, container.settings, container.monotonicClock, container.autoLocker)
+    }
     // Reconsulta ao voltar para o app: o usuário pode ter ido cadastrar uma digital no Android.
     var biometricAvailability by remember { mutableStateOf(container.biometrics.availability()) }
     LifecycleResumeEffect(Unit) {
@@ -143,17 +147,12 @@ fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
                         checked = settings.biometricEnabled,
                         enabled = biometricAvailability == BiometricAvailability.AVAILABLE && activity != null,
                         onChange = { enable ->
-                            scope.launch {
-                                if (!enable) {
+                            // Desligar fecha uma porta e não pede nada; ligar abre uma, e pede a senha mestra.
+                            if (enable) {
+                                masterPasswordGate.ask(ProtectedAction.ENABLE_BIOMETRICS)
+                            } else {
+                                scope.launch {
                                     container.biometrics.disable()
-                                } else if (activity != null) {
-                                    val key = container.vault.copyOfVaultKey() ?: return@launch
-                                    val result = try {
-                                        container.biometrics.enroll(activity, key)
-                                    } finally {
-                                        key.fill(0)
-                                    }
-                                    if (result is BiometricEnrollResult.Failed) snackbar.showSnackbar(result.message)
                                 }
                             }
                         }
@@ -184,7 +183,15 @@ fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
                         title = stringResource(R.string.settings_screenshots),
                         text = stringResource(R.string.settings_screenshots_text),
                         checked = settings.blockScreenshots,
-                        onChange = { scope.launch { container.settings.setBlockScreenshots(it) } }
+                        onChange = { block ->
+                            if (block) {
+                                scope.launch {
+                                    container.settings.setBlockScreenshots(true)
+                                }
+                            } else {
+                                masterPasswordGate.ask(ProtectedAction.ALLOW_SCREENSHOTS)
+                            }
+                        }
                     )
                 },
                 { position ->
@@ -227,6 +234,25 @@ fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
                     ) { dialog = Choice.ABOUT }
                 }
             )
+        }
+    }
+
+    ConfirmMasterPasswordDialog(masterPasswordGate) { action ->
+        when (action) {
+            ProtectedAction.ENABLE_BIOMETRICS -> {
+                val key = if (activity == null) null else container.vault.copyOfVaultKey()
+                if (activity != null && key != null) {
+                    val result = try {
+                        container.biometrics.enroll(activity, key)
+                    } finally {
+                        key.fill(0)
+                    }
+                    // O aviso não pode prender a confirmação enquanto estiver na tela.
+                    if (result is BiometricEnrollResult.Failed) scope.launch { snackbar.showSnackbar(result.message) }
+                }
+            }
+
+            ProtectedAction.ALLOW_SCREENSHOTS -> container.settings.setBlockScreenshots(false)
         }
     }
 

@@ -2,12 +2,24 @@ package io.github.danielfreitasdev.sigilo.ui
 
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import io.github.danielfreitasdev.sigilo.core.vault.VaultState
 import io.github.danielfreitasdev.sigilo.data.ThemeMode
+import io.github.danielfreitasdev.sigilo.security.BiometricAvailability
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
-/** Ajustes que não são de backup: o tema escolhido é gravado nas preferências. */
+/**
+ * Ajustes que não são de backup: o tema escolhido é gravado nas preferências, e os ajustes que
+ * abrem uma porta para depois (biometria, capturas de tela) só mudam com a senha mestra.
+ */
 class SettingsUiTest : ScreenTestBase() {
     private fun openSettings() {
         openVaultWith()
@@ -53,5 +65,136 @@ class SettingsUiTest : ScreenTestBase() {
         rule.onNodeWithText("Sistema").performClick()
 
         rule.waitUntil(15_000) { savedTheme() == ThemeMode.SYSTEM }
+    }
+
+    // As conferências abaixo esperam com `awaitUntil`: a confirmação da senha roda no ViewModel, que
+    // depende do relógio simulado do Android, e o `waitUntil` da regra de teste não o adianta.
+    private val settings get() = runBlocking { container.settings.current() }
+
+    private fun confirmWith(password: String) {
+        waitFor("Confirme a senha mestra")
+        rule.onNodeWithText("Senha mestra").performTextInput(password)
+        rule.onNodeWithText("Confirmar").performClick()
+    }
+
+    private fun openSettingsWithBiometricsAvailable() {
+        biometrics.availability = BiometricAvailability.AVAILABLE
+        openSettings()
+    }
+
+    @Test
+    fun `ativar a biometria pede a senha mestra antes de pedir a digital`() {
+        openSettingsWithBiometricsAvailable()
+
+        rule.onNodeWithText("Desbloqueio por biometria").performScrollTo().performClick()
+
+        waitFor("Confirme a senha mestra")
+        assertTrue(isShown("qualquer digital cadastrada neste aparelho abre o cofre", substring = true))
+        assertEquals(0, biometrics.prompts)
+        assertFalse(settings.biometricEnabled)
+    }
+
+    @Test
+    fun `com a senha mestra certa a biometria e ativada e guarda a chave do cofre`() {
+        openSettingsWithBiometricsAvailable()
+        rule.onNodeWithText("Desbloqueio por biometria").performScrollTo().performClick()
+
+        confirmWith(master)
+
+        awaitUntil { settings.biometricEnabled }
+        assertEquals(1, biometrics.prompts)
+        assertContentEquals(runBlocking { container.vault.copyOfVaultKey() }, biometrics.storedKey)
+        waitUntilGone("Confirme a senha mestra")
+    }
+
+    @Test
+    fun `com a senha mestra errada a biometria nao e ativada e o erro aparece`() {
+        openSettingsWithBiometricsAvailable()
+        rule.onNodeWithText("Desbloqueio por biometria").performScrollTo().performClick()
+
+        confirmWith("nao-e-a-senha-mestra-00")
+
+        waitFor("Senha mestra incorreta.")
+        assertEquals(0, biometrics.prompts)
+        assertNull(biometrics.storedKey)
+        assertFalse(settings.biometricEnabled)
+        assertEquals(1, settings.failedUnlockAttempts)
+    }
+
+    @Test
+    fun `cancelar a confirmacao deixa a biometria desligada`() {
+        openSettingsWithBiometricsAvailable()
+        rule.onNodeWithText("Desbloqueio por biometria").performScrollTo().performClick()
+        waitFor("Confirme a senha mestra")
+
+        rule.onNodeWithText("Cancelar").performClick()
+
+        waitUntilGone("Confirme a senha mestra")
+        assertEquals(0, biometrics.prompts)
+        assertFalse(settings.biometricEnabled)
+    }
+
+    @Test
+    fun `desativar a biometria nao pede senha e apaga a chave guardada`() {
+        openSettingsWithBiometricsAvailable()
+        rule.onNodeWithText("Desbloqueio por biometria").performScrollTo().performClick()
+        confirmWith(master)
+        awaitUntil { settings.biometricEnabled }
+        waitUntilGone("Confirme a senha mestra")
+
+        rule.onNodeWithText("Desbloqueio por biometria").performScrollTo().performClick()
+
+        awaitUntil { !settings.biometricEnabled }
+        assertNull(biometrics.storedKey)
+        assertFalse(isShown("Confirme a senha mestra"))
+    }
+
+    @Test
+    fun `cinco senhas erradas na confirmacao trancam o cofre e impoem a espera`() {
+        openSettingsWithBiometricsAvailable()
+        rule.onNodeWithText("Desbloqueio por biometria").performScrollTo().performClick()
+
+        repeat(5) { attempt ->
+            confirmWith("palpite-errado-numero-$attempt")
+            awaitUntil(what = "a tentativa ${attempt + 1} ser contada") { settings.failedUnlockAttempts == attempt + 1 }
+        }
+
+        awaitUntil { container.vault.state.value is VaultState.Locked }
+        waitFor("Desbloquear")
+        assertEquals(30_000, settings.blockRemainingMillis(monotonic.elapsed, monotonic.boot))
+        assertEquals(0, biometrics.prompts)
+        assertFalse(settings.biometricEnabled)
+    }
+
+    @Test
+    fun `liberar capturas de tela pede a senha mestra e so libera com a senha certa`() {
+        runBlocking { container.settings.setBlockScreenshots(true) }
+        openSettings()
+
+        rule.onNodeWithText("Bloquear capturas de tela").performScrollTo().performClick()
+        waitFor("Confirme a senha mestra")
+        assertTrue(settings.blockScreenshots)
+        rule.onNodeWithText("Senha mestra").performTextInput("nao-e-a-senha-mestra-00")
+        rule.onNodeWithText("Confirmar").performClick()
+        waitFor("Senha mestra incorreta.")
+        assertTrue(settings.blockScreenshots)
+
+        rule.onNodeWithText("Senha mestra").performTextInput(master)
+        rule.onNodeWithText("Confirmar").performClick()
+
+        awaitUntil { !settings.blockScreenshots }
+        assertEquals(0, settings.failedUnlockAttempts)
+    }
+
+    @Test
+    fun `voltar a bloquear as capturas de tela nao pede senha`() {
+        runBlocking { container.settings.setBlockScreenshots(false) }
+        openSettings()
+
+        rule.onNodeWithText("Bloquear capturas de tela").performScrollTo().performClick()
+
+        awaitUntil { settings.blockScreenshots }
+        assertFalse(isShown("Confirme a senha mestra"))
+        assertIs<VaultState.Unlocked>(container.vault.state.value)
     }
 }

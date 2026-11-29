@@ -244,6 +244,23 @@ abstract class LegibilityScreens(theme: ThemeMode) : LegibilityTestBase(theme) {
     }
 
     @Test
+    fun `dialogo de confirmar a senha mestra e legivel`() {
+        runBlocking { container.settings.setBlockScreenshots(true) }
+        openVaultWith()
+        launchThemed()
+        waitFor("Seu cofre está vazio")
+        rule.onNodeWithText("Ajustes").performClick()
+        waitFor("Aparência")
+        rule.onNodeWithText("Bloquear capturas de tela").performScrollTo().performClick()
+        waitFor("Confirme a senha mestra")
+        rule.onNodeWithText("Senha mestra").performTextInput("nao-e-a-senha-mestra-00")
+        rule.onNodeWithText("Confirmar").performClick()
+        waitFor("Senha mestra incorreta.")
+
+        assertLegible("confirmar a senha mestra", minimumTexts = 4)
+    }
+
+    @Test
     fun `troca da senha mestra e legivel`() {
         openVaultWith()
         launchThemed()

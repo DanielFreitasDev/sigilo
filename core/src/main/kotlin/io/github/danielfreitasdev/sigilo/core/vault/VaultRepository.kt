@@ -231,17 +231,29 @@ class VaultRepository(
     suspend fun changeMasterPassword(current: CharArray, new: CharArray): Boolean = withContext(dispatcher) {
         mutex.withLock {
             val open = session ?: throw VaultLockedException()
-            try {
-                VaultFile.unwrapKey(open.header, current, argon2).fill(0)
-            } catch (_: WrongPasswordException) {
-                return@withLock false
-            }
+            if (!open.opensWith(current)) return@withLock false
             val rekeyed = VaultFile.newHeader(new, kdfParams, random, argon2)
             // Sem guardar a versão anterior: ela continuaria abrindo com a senha mestra antiga.
             persistOrWipe(Session(rekeyed.header, rekeyed.vaultKey, open.content), PreviousVersion.DISCARD)
             open.vaultKey.fill(0)
             true
         }
+    }
+
+    /**
+     * Confere se [password] é a senha mestra atual, sem alterar nada. Serve às ações que pedem a
+     * senha de novo com o cofre já aberto (ativar a biometria, por exemplo): quem está com o cofre
+     * aberto na mão não é necessariamente o dono.
+     */
+    suspend fun verifyMasterPassword(password: CharArray): Boolean = withContext(dispatcher) {
+        mutex.withLock { (session ?: throw VaultLockedException()).opensWith(password) }
+    }
+
+    private fun Session.opensWith(password: CharArray): Boolean = try {
+        VaultFile.unwrapKey(header, password, argon2).fill(0)
+        true
+    } catch (_: WrongPasswordException) {
+        false
     }
 
     /** Bytes do backup: o próprio arquivo do cofre, que só abre com a senha mestra atual. */

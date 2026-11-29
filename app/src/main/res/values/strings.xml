@@ -7,6 +7,7 @@
     <string name="action_cancel">Cancelar</string>
     <string name="action_clear">Limpar busca</string>
     <string name="action_close">Fechar</string>
+    <string name="action_confirm">Confirmar</string>
     <string name="action_copy">Copiar</string>
     <string name="action_copy_current">Copiar senha atual</string>
     <string name="action_copy_password_of">Copiar a senha de %1$s</string>
@@ -315,6 +316,12 @@
     <string name="settings_version">Versão %1$s</string>
     <string name="settings_about_title">Sigilo %1$s</string>
     <string name="settings_about_text">Cofre de senhas local e offline.\n\nCriptografia: a senha mestra passa pelo Argon2id (64 MiB, 3 iterações) e protege a chave do cofre; o conteúdo é cifrado com AES-256-GCM. A biometria usa uma chave do Android Keystore que só funciona com a sua digital.\n\nBibliotecas de código aberto: Jetpack Compose e AndroidX (Apache 2.0), Kotlin e kotlinx (Apache 2.0), Haze (Apache 2.0), Bouncy Castle (MIT), argon2kt (MIT), zxcvbn4j (MIT), dicionários pt-BR do zxcvbn-ts (MIT; palavras comuns derivadas do OpenSubtitles via OPUS, ODC-BY), fontes Fraunces, Manrope e JetBrains Mono (SIL OFL 1.1).</string>
+
+    <!-- Ajustes que pedem a senha mestra de novo -->
+    <string name="confirm_master_title">Confirme a senha mestra</string>
+    <string name="confirm_master_biometrics">Com a biometria ativa, qualquer digital cadastrada neste aparelho abre o cofre. Digite a senha mestra para ativar.</string>
+    <string name="confirm_master_screenshots">Com as capturas liberadas, outros apps podem fotografar e gravar o que o cofre mostra. Digite a senha mestra para liberar.</string>
+    <string name="confirm_master_wrong">Senha mestra incorreta.</string>
 
     <!-- Troca da senha mestra -->
     <string name="master_change_intro">A senha mestra nova passa a valer para abrir o app. Backups antigos continuam abrindo com a senha da época em que foram feitos.</string>

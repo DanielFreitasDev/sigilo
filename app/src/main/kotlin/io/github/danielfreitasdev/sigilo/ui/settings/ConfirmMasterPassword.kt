@@ -1,0 +1,145 @@
+package io.github.danielfreitasdev.sigilo.ui.settings
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.danielfreitasdev.sigilo.R
+import io.github.danielfreitasdev.sigilo.core.vault.VaultLockedException
+import io.github.danielfreitasdev.sigilo.core.vault.VaultRepository
+import io.github.danielfreitasdev.sigilo.data.MonotonicClock
+import io.github.danielfreitasdev.sigilo.data.SettingsRepository
+import io.github.danielfreitasdev.sigilo.security.AutoLocker
+import io.github.danielfreitasdev.sigilo.ui.components.SecretField
+import io.github.danielfreitasdev.sigilo.ui.components.secretChars
+import io.github.danielfreitasdev.sigilo.ui.components.wipe
+import kotlinx.coroutines.launch
+
+/**
+ * Ajustes que só mudam depois de a senha mestra ser digitada de novo. São os que deixariam uma
+ * porta aberta para depois: quem pega o celular com o cofre aberto já vê o que está na tela, mas não
+ * pode sair dali com um jeito próprio de voltar.
+ */
+enum class ProtectedAction {
+    /** Qualquer digital cadastrada no aparelho passa a abrir o cofre. */
+    ENABLE_BIOMETRICS,
+
+    /** Outros apps passam a poder fotografar e gravar as telas do cofre. */
+    ALLOW_SCREENSHOTS
+}
+
+class ConfirmMasterPasswordViewModel(
+    private val vault: VaultRepository,
+    private val settings: SettingsRepository,
+    private val clock: MonotonicClock,
+    private val autoLocker: AutoLocker
+) : ViewModel() {
+    val password = TextFieldState()
+
+    /** A ação à espera da senha mestra; `null` com o diálogo fechado. */
+    var pending by mutableStateOf<ProtectedAction?>(null)
+        private set
+    var wrong by mutableStateOf(false)
+        private set
+    var checking by mutableStateOf(false)
+        private set
+
+    fun ask(action: ProtectedAction) {
+        password.wipe()
+        wrong = false
+        pending = action
+    }
+
+    fun dismiss() {
+        password.wipe()
+        wrong = false
+        pending = null
+    }
+
+    /**
+     * Confere a senha digitada e, se for a senha mestra, executa [onConfirmed] aqui mesmo: a ação
+     * confirmada (pedir a digital, gravar o ajuste) termina antes de o diálogo aceitar outro toque.
+     */
+    fun confirm(onConfirmed: suspend (ProtectedAction) -> Unit) {
+        val action = pending ?: return
+        if (checking || password.text.isEmpty()) return
+        checking = true
+        viewModelScope.launch {
+            val secret = password.secretChars()
+            try {
+                // O mesmo freio da tela de desbloqueio: com o cofre aberto na mão, ninguém fica
+                // testando senhas mestras à vontade por aqui. Com espera a cumprir, o cofre tranca.
+                if (!settings.recordUnlockAttempt(clock.elapsedMillis(), clock.bootCount())) {
+                    autoLocker.lockNow()
+                    return@launch
+                }
+                if (vault.verifyMasterPassword(secret)) {
+                    settings.resetFailedUnlocks()
+                    pending = null
+                    onConfirmed(action)
+                } else {
+                    wrong = true
+                    if (settings.current().blockRemainingMillis(clock.elapsedMillis(), clock.bootCount()) > 0) autoLocker.lockNow()
+                }
+            } catch (_: VaultLockedException) {
+                // O cofre trancou no meio; a tela de desbloqueio já tomou o lugar desta.
+            } finally {
+                secret.fill('\u0000')
+                password.wipe()
+                checking = false
+            }
+        }
+    }
+}
+
+@Composable
+fun ConfirmMasterPasswordDialog(viewModel: ConfirmMasterPasswordViewModel, onConfirmed: suspend (ProtectedAction) -> Unit) {
+    val action = viewModel.pending ?: return
+    AlertDialog(
+        onDismissRequest = viewModel::dismiss,
+        title = { Text(stringResource(R.string.confirm_master_title)) },
+        text = {
+            Column {
+                Text(
+                    text = stringResource(
+                        when (action) {
+                            ProtectedAction.ENABLE_BIOMETRICS -> R.string.confirm_master_biometrics
+                            ProtectedAction.ALLOW_SCREENSHOTS -> R.string.confirm_master_screenshots
+                        }
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+                SecretField(
+                    state = viewModel.password,
+                    label = stringResource(R.string.field_master_password),
+                    enabled = !viewModel.checking,
+                    isError = viewModel.wrong,
+                    supportingText = if (viewModel.wrong) stringResource(R.string.confirm_master_wrong) else null,
+                    imeAction = ImeAction.Done,
+                    onImeAction = { viewModel.confirm(onConfirmed) }
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = viewModel.password.text.isNotEmpty() && !viewModel.checking,
+                onClick = { viewModel.confirm(onConfirmed) }
+            ) { Text(stringResource(R.string.action_confirm)) }
+        },
+        dismissButton = { TextButton(onClick = viewModel::dismiss) { Text(stringResource(R.string.action_cancel)) } }
+    )
+}

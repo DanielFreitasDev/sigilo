@@ -986,6 +986,36 @@ class VaultRepositoryTest {
     }
 
     @Test
+    fun `conferir a senha mestra diz se e a atual sem mudar nada`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        val main = Files.readAllBytes(vaultFile)
+        val revision = repository.revision.value
+
+        assertTrue(repository.verifyMasterPassword(master.toCharArray()))
+        assertFalse(repository.verifyMasterPassword("outra senha".toCharArray()))
+        assertFalse(repository.verifyMasterPassword(CharArray(0)))
+
+        assertContentEquals(main, Files.readAllBytes(vaultFile))
+        assertEquals(revision, repository.revision.value)
+        assertEquals(1, entries(repository).size)
+    }
+
+    @Test
+    fun `conferir a senha mestra acompanha a troca e exige o cofre aberto`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        assertTrue(repository.changeMasterPassword(master.toCharArray(), "nova senha mestra".toCharArray()))
+
+        assertFalse(repository.verifyMasterPassword(master.toCharArray()))
+        assertTrue(repository.verifyMasterPassword("nova senha mestra".toCharArray()))
+
+        repository.lock()
+        assertFailsWith<VaultLockedException> { repository.verifyMasterPassword("nova senha mestra".toCharArray()) }
+    }
+
+    @Test
     fun `nao sobra arquivo temporario depois de gravar`() = scope.runTest {
         val repository = repository()
         repository.create(master.toCharArray())
