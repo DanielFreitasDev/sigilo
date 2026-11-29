@@ -3,6 +3,7 @@ package io.github.danielfreitasdev.sigilo.ui.unlock
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -24,8 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -45,6 +44,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -56,6 +56,7 @@ import io.github.danielfreitasdev.sigilo.R
 import io.github.danielfreitasdev.sigilo.ui.LocalAppContainer
 import io.github.danielfreitasdev.sigilo.ui.brand.AmbientBackground
 import io.github.danielfreitasdev.sigilo.ui.brand.SealMark
+import io.github.danielfreitasdev.sigilo.ui.components.IconBadge
 import io.github.danielfreitasdev.sigilo.ui.components.PrimaryButton
 import io.github.danielfreitasdev.sigilo.ui.components.SecretField
 import kotlin.math.roundToInt
@@ -197,24 +198,24 @@ fun UnlockScreen() {
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (settings.biometricEnabled && activity != null) {
-                        Spacer(Modifier.height(28.dp))
-                        FilledTonalIconButton(
-                            onClick = { viewModel.unlockWithBiometrics(activity) },
-                            enabled = !viewModel.busy,
-                            modifier = Modifier.size(64.dp)
+                        Spacer(Modifier.height(24.dp))
+                        // Ícone e legenda formam um botão só: um leitor de tela anuncia "Usar
+                        // biometria, botão" uma vez, em vez de um botão e depois um texto solto.
+                        Column(
+                            modifier = Modifier
+                                .clip(MaterialTheme.shapes.large)
+                                .clickable(enabled = !viewModel.busy, role = Role.Button) { viewModel.unlockWithBiometrics(activity) }
+                                .padding(horizontal = 20.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Fingerprint,
-                                contentDescription = stringResource(R.string.unlock_with_biometrics),
-                                modifier = Modifier.size(32.dp)
+                            IconBadge(Icons.Rounded.Fingerprint, size = 64.dp, tint = MaterialTheme.colorScheme.primary)
+                            Text(
+                                text = stringResource(R.string.unlock_with_biometrics),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 8.dp)
                             )
                         }
-                        Text(
-                            text = stringResource(R.string.unlock_with_biometrics),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
                     }
                 }
             }
