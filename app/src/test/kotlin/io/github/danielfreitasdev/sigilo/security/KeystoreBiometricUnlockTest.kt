@@ -1,9 +1,12 @@
 package io.github.danielfreitasdev.sigilo.security
 
 import android.app.Application
+import android.hardware.biometrics.BiometricManager
+import androidx.activity.ComponentActivity
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.danielfreitasdev.sigilo.R
 import io.github.danielfreitasdev.sigilo.data.BiometricBlob
 import io.github.danielfreitasdev.sigilo.data.SettingsRepository
 import java.security.KeyStoreException
@@ -17,12 +20,14 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
@@ -41,6 +46,19 @@ class KeystoreBiometricUnlockTest {
     private fun decryptCipher(iv: ByteArray): Cipher {
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         return Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv)) }
+    }
+
+    @Test
+    fun `o pedido de biometria aceita so biometria forte e exige confirmacao`() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+
+        val prompt = unlock.buildPrompt(activity, R.string.biometric_unlock_title) { }
+
+        // Sem cair para PIN, padrão ou senha do aparelho, nem para biometria de classe fraca.
+        assertEquals(BiometricManager.Authenticators.BIOMETRIC_STRONG, prompt.allowedAuthenticators)
+        // Rosto de classe forte não abre o cofre só de olhar: precisa de um toque.
+        assertTrue(prompt.isConfirmationRequired)
+        assertEquals("Usar senha mestra", prompt.negativeButtonText.toString())
     }
 
     @Test

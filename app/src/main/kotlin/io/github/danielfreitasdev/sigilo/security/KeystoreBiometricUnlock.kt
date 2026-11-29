@@ -179,15 +179,9 @@ class KeystoreBiometricUnlock(
             val executor = activity.mainExecutor
             val cancellation = CancellationSignal()
             continuation.invokeOnCancellation { cancellation.cancel() }
-            val prompt = BiometricPrompt.Builder(activity)
-                .setTitle(activity.getString(titleRes))
-                .setSubtitle(activity.getString(R.string.app_name))
-                .setAllowedAuthenticators(BIOMETRIC_STRONG)
-                .setConfirmationRequired(false)
-                .setNegativeButton(activity.getString(R.string.biometric_use_password), executor) { _, _ ->
-                    if (continuation.isActive) continuation.resume(PromptResult.Cancelled)
-                }
-                .build()
+            val prompt = buildPrompt(activity, titleRes) {
+                if (continuation.isActive) continuation.resume(PromptResult.Cancelled)
+            }
             val callback = object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     if (continuation.isActive) {
@@ -208,6 +202,21 @@ class KeystoreBiometricUnlock(
             }
             prompt.authenticate(BiometricPrompt.CryptoObject(cipher), cancellation, executor, callback)
         }
+
+    /**
+     * O diálogo de biometria do sistema. Só biometria de classe forte, sem cair para o PIN do
+     * aparelho, e com confirmação: com reconhecimento de rosto de classe forte, o cofre abriria só
+     * de o dono olhar para o aparelho. A confirmação exige um toque; com a digital, o toque já é o
+     * próprio gesto.
+     */
+    internal fun buildPrompt(activity: Activity, titleRes: Int, onUsePassword: () -> Unit): BiometricPrompt =
+        BiometricPrompt.Builder(activity)
+            .setTitle(activity.getString(titleRes))
+            .setSubtitle(activity.getString(R.string.app_name))
+            .setAllowedAuthenticators(BIOMETRIC_STRONG)
+            .setConfirmationRequired(true)
+            .setNegativeButton(activity.getString(R.string.biometric_use_password), activity.mainExecutor) { _, _ -> onUsePassword() }
+            .build()
 
     private fun Exception.describe(): String = message ?: javaClass.simpleName
 
