@@ -10,13 +10,14 @@ import android.os.CancellationSignal
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
-import android.security.keystore.StrongBoxUnavailableException
 import io.github.danielfreitasdev.sigilo.R
 import io.github.danielfreitasdev.sigilo.data.BiometricBlob
 import io.github.danielfreitasdev.sigilo.data.SettingsRepository
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.KeyStoreException
 import java.security.ProviderException
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -36,8 +37,14 @@ import kotlinx.coroutines.withContext
  * Consequência: mesmo com o aparelho com root e os arquivos do app copiados, a chave do cofre
  * não é recuperável sem o dedo do dono. E se alguém cadastrar uma digital nova no aparelho, o
  * Android invalida a chave e o app volta a exigir a senha mestra.
+ *
+ * [keyAlias] só muda nos testes instrumentados, para não apagar a chave do app instalado.
  */
-class KeystoreBiometricUnlock(private val context: Context, private val settings: SettingsRepository) : BiometricUnlock {
+class KeystoreBiometricUnlock(
+    private val context: Context,
+    private val settings: SettingsRepository,
+    private val keyAlias: String = KEY_ALIAS
+) : BiometricUnlock {
 
     override fun availability(): BiometricAvailability {
         val manager = context.getSystemService(BiometricManager::class.java) ?: return BiometricAvailability.UNSUPPORTED
@@ -51,7 +58,7 @@ class KeystoreBiometricUnlock(private val context: Context, private val settings
     override suspend fun enroll(activity: Activity, vaultKey: ByteArray): BiometricEnrollResult {
         val cipher = try {
             withContext(Dispatchers.IO) {
-                Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, createKey()) }
+                newEncryptCipher()
             }
         } catch (e: GeneralSecurityException) {
             return BiometricEnrollResult.Failed(e.describe())
@@ -77,7 +84,7 @@ class KeystoreBiometricUnlock(private val context: Context, private val settings
         val blob = settings.biometricBlob() ?: return BiometricUnlockResult.Invalidated
         val cipher = try {
             withContext(Dispatchers.IO) {
-                val key = keyStore().getKey(KEY_ALIAS, null) as? SecretKey ?: throw KeyPermanentlyInvalidatedException()
+                val key = keyStore().getKey(keyAlias, null) as? SecretKey ?: throw KeyPermanentlyInvalidatedException()
                 Cipher.getInstance(TRANSFORMATION).apply {
                     init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, blob.iv))
                 }
@@ -91,23 +98,29 @@ class KeystoreBiometricUnlock(private val context: Context, private val settings
             return BiometricUnlockResult.Failed(e.describe())
         }
         return when (val prompt = authenticate(activity, cipher, R.string.biometric_unlock_title)) {
-            is PromptResult.Authenticated -> try {
-                BiometricUnlockResult.Unlocked(prompt.cipher.doFinal(blob.ciphertext))
-            } catch (e: GeneralSecurityException) {
-                BiometricUnlockResult.Failed(e.describe())
-            }
-
+            is PromptResult.Authenticated -> decryptVaultKey(prompt.cipher, blob.ciphertext)
             PromptResult.Cancelled -> BiometricUnlockResult.Cancelled
-
             is PromptResult.Error -> BiometricUnlockResult.Failed(prompt.message)
         }
+    }
+
+    /** Decifra a chave do cofre com o [cipher] já liberado pela digital. */
+    internal suspend fun decryptVaultKey(cipher: Cipher, ciphertext: ByteArray): BiometricUnlockResult = try {
+        BiometricUnlockResult.Unlocked(cipher.doFinal(ciphertext))
+    } catch (_: AEADBadTagException) {
+        // O texto guardado não confere com a chave (corrompido, ou de uma chave anterior). Repetir
+        // daria o mesmo erro para sempre; o caminho é entrar com a senha mestra e reativar.
+        disable()
+        BiometricUnlockResult.Invalidated
+    } catch (e: GeneralSecurityException) {
+        BiometricUnlockResult.Failed(e.describe())
     }
 
     override suspend fun disable() {
         settings.clearBiometricBlob()
         withContext(Dispatchers.IO) {
             try {
-                keyStore().deleteEntry(KEY_ALIAS)
+                keyStore().deleteEntry(keyAlias)
             } catch (_: GeneralSecurityException) {
                 // Sem o texto cifrado (apagado acima) a chave órfã não protege nem revela nada.
             }
@@ -116,23 +129,31 @@ class KeystoreBiometricUnlock(private val context: Context, private val settings
 
     private fun keyStore(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
-    /** Cria a chave no StrongBox quando o aparelho tem; senão, no ambiente seguro padrão (TEE). */
-    private fun createKey(): SecretKey {
-        keyStore().deleteEntry(KEY_ALIAS)
+    /**
+     * Cria a chave e já inicia o [Cipher] que a usa, no StrongBox quando o aparelho anuncia o chip;
+     * senão, no ambiente seguro padrão (TEE). As duas etapas são tentadas juntas porque, no chip,
+     * qualquer uma delas pode falhar mesmo com a geração aceita.
+     */
+    internal fun newEncryptCipher(): Cipher {
+        keyStore().deleteEntry(keyAlias)
         val hasStrongBox = context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
-        if (hasStrongBox) {
-            try {
-                return generateKey(strongBox = true)
-            } catch (_: StrongBoxUnavailableException) {
-                // Alguns aparelhos anunciam o chip mas não aceitam este tipo de chave nele.
+        return withStrongBoxFallback(
+            strongBoxAvailable = hasStrongBox,
+            discard = {
+                try {
+                    keyStore().deleteEntry(keyAlias)
+                } catch (_: KeyStoreException) {
+                    // A geração no TEE, logo em seguida, substitui a entrada de mesmo nome.
+                }
             }
+        ) { strongBox ->
+            Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, generateKey(strongBox)) }
         }
-        return generateKey(strongBox = false)
     }
 
     private fun generateKey(strongBox: Boolean): SecretKey {
         val spec = KeyGenParameterSpec.Builder(
-            KEY_ALIAS,
+            keyAlias,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
         )
             .setKeySize(KEY_BITS)
@@ -196,5 +217,32 @@ class KeystoreBiometricUnlock(private val context: Context, private val settings
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val KEY_BITS = 256
         const val TAG_BITS = 128
+    }
+}
+
+/**
+ * Tenta [attempt] no StrongBox e, se o chip recusar (o Android só garante a exceção própria do
+ * StrongBox na geração; na prática o chip também falha com outras exceções do Keystore, inclusive
+ * no primeiro uso da chave), descarta o que foi criado e refaz no TEE. Falha no TEE é propagada,
+ * com a do StrongBox anexada para diagnóstico. Erros de programação (RuntimeException) não caem
+ * para o TEE.
+ */
+internal fun <T> withStrongBoxFallback(strongBoxAvailable: Boolean, discard: () -> Unit, attempt: (strongBox: Boolean) -> T): T {
+    var strongBoxFailure: Exception? = null
+    if (strongBoxAvailable) {
+        try {
+            return attempt(true)
+        } catch (e: GeneralSecurityException) {
+            strongBoxFailure = e
+        } catch (e: ProviderException) {
+            strongBoxFailure = e
+        }
+        discard()
+    }
+    try {
+        return attempt(false)
+    } catch (e: Exception) {
+        strongBoxFailure?.let(e::addSuppressed)
+        throw e
     }
 }
