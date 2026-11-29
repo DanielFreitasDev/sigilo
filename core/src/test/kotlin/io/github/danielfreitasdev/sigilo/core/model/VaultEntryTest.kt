@@ -5,6 +5,7 @@ import java.util.concurrent.TimeUnit.HOURS
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Test
@@ -44,6 +45,26 @@ class VaultEntryTest {
     fun `vence exatamente no prazo e conta os dias de atraso`() {
         assertEquals(Expiry.Expired(0), entry.expiry(created + DAYS.toMillis(60)))
         assertEquals(Expiry.Expired(3), entry.expiry(created + DAYS.toMillis(63)))
+    }
+
+    @Test
+    fun `datas absurdas nao fazem a conta da validade dar a volta`() {
+        // Sem limite, início perto do maior Long somado ao prazo virava um número negativo:
+        // o item aparecia "vencendo em -600 milhões de dias".
+        val farFuture = entry.copy(passwordSince = Long.MAX_VALUE - 10, rotationDays = 1)
+        val farPast = entry.copy(passwordSince = Long.MIN_VALUE, rotationDays = 60)
+        val endless = entry.copy(passwordSince = Long.MAX_VALUE, rotationDays = Int.MAX_VALUE)
+
+        assertTrue(assertIs<Expiry.Valid>(farFuture.expiry(created)).daysLeft > 0)
+        assertTrue(assertIs<Expiry.Expired>(farPast.expiry(created)).daysOverdue > 0)
+        assertEquals(Expiry.Valid(Int.MAX_VALUE), endless.expiry(created))
+        assertTrue(assertIs<Expiry.Expired>(entry.expiry(Long.MAX_VALUE)).daysOverdue > 0)
+        assertEquals(Expiry.Valid(Int.MAX_VALUE), endless.expiry(Long.MIN_VALUE))
+    }
+
+    @Test
+    fun `validade negativa conta como sem validade`() {
+        assertEquals(Expiry.None, entry.copy(rotationDays = -5).expiry(created))
     }
 
     @Test

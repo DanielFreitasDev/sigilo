@@ -53,18 +53,32 @@ data class VaultEntry(
             rotationDays in 0..EntryDetails.MAX_ROTATION_DAYS &&
             history.none { it.password.isEmpty() }
 
-    /** Momento em que a senha atual vence, ou `null` se o item não tem validade. */
+    /**
+     * Momento em que a senha atual vence, ou `null` se o item não tem validade.
+     *
+     * A data de início é limitada a uma faixa de datas possíveis antes da conta: com um valor
+     * absurdo (arquivo fabricado), a soma daria a volta e o item apareceria "vencendo em -600 milhões
+     * de dias".
+     */
     val expiresAt: Long?
-        get() = if (rotationDays > 0) passwordSince + TimeUnit.DAYS.toMillis(rotationDays.toLong()) else null
+        get() =
+            if (rotationDays > 0) {
+                passwordSince.coerceIn(0, MAX_TIMESTAMP) + TimeUnit.DAYS.toMillis(rotationDays.toLong())
+            } else {
+                null
+            }
 
     fun expiry(now: Long): Expiry {
         val deadline = expiresAt ?: return Expiry.None
-        val remaining = deadline - now
-        if (remaining <= 0) return Expiry.Expired(daysOverdue = TimeUnit.MILLISECONDS.toDays(-remaining).toInt())
+        val remaining = deadline - now.coerceIn(0, MAX_TIMESTAMP)
+        if (remaining <= 0) return Expiry.Expired(daysOverdue = TimeUnit.MILLISECONDS.toDays(-remaining).toDays())
         // Arredonda para cima: faltando 1 hora ainda é "vence em 1 dia", nunca "0 dias".
-        val daysLeft = ((remaining + TimeUnit.DAYS.toMillis(1) - 1) / TimeUnit.DAYS.toMillis(1)).toInt()
+        val day = TimeUnit.DAYS.toMillis(1)
+        val daysLeft = (remaining / day + if (remaining % day == 0L) 0 else 1).toDays()
         return if (daysLeft <= Expiry.WARNING_DAYS) Expiry.Soon(daysLeft) else Expiry.Valid(daysLeft)
     }
+
+    private fun Long.toDays(): Int = coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
     /**
      * Diz se [candidate] repete a senha atual ou alguma anterior. Sistemas como o GLPI recusam
@@ -88,6 +102,11 @@ data class VaultEntry(
     val allPasswords: Set<String> get() = buildSet {
         add(password)
         history.mapTo(this) { it.password }
+    }
+
+    private companion object {
+        /** 31/12/9999, em milissegundos: nenhuma data real passa disso. */
+        const val MAX_TIMESTAMP = 253_402_300_799_999L
     }
 }
 

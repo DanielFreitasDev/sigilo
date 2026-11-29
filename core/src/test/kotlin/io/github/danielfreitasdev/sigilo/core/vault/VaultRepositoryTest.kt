@@ -6,6 +6,7 @@ import io.github.danielfreitasdev.sigilo.core.crypto.KdfParams
 import io.github.danielfreitasdev.sigilo.core.crypto.VaultFile
 import io.github.danielfreitasdev.sigilo.core.crypto.WrongPasswordException
 import io.github.danielfreitasdev.sigilo.core.model.EntryDetails
+import io.github.danielfreitasdev.sigilo.core.model.Expiry
 import io.github.danielfreitasdev.sigilo.core.model.VaultContent
 import io.github.danielfreitasdev.sigilo.core.model.VaultEntry
 import java.io.IOException
@@ -959,6 +960,29 @@ class VaultRepositoryTest {
         val restored = entries(repository)
         assertEquals(entries(other), restored)
         assertEquals(listOf("Primeira#1"), restored.first().history.map { it.password })
+    }
+
+    @Test
+    fun `cofre deste aparelho com valores estranhos continua abrindo e nao quebra os calculos`() = scope.runTest {
+        // Um cofre que já está no aparelho nunca é recusado por conteúdo: seria trancar o dono para fora.
+        val strange = """{"schemaVersion":0,"entries":[
+            {"id":"","title":" ","password":"","passwordSince":${Long.MAX_VALUE - 10},"rotationDays":1,"createdAt":1,"updatedAt":1},
+            {"id":"b","title":"B","password":"x","passwordSince":${Long.MIN_VALUE},"rotationDays":${Int.MAX_VALUE},"createdAt":1,"updatedAt":1},
+            {"id":"c","title":"C","password":"x","passwordSince":5,"rotationDays":-5,"createdAt":1,"updatedAt":1,
+             "history":[{"password":"","since":9,"until":3}]}
+        ]}"""
+        Files.createDirectories(vaultFile.parent)
+        Files.write(vaultFile, fabricate(strange))
+        val repository = repository()
+
+        assertEquals(UnlockResult.Success(), repository.unlock(master.toCharArray()))
+
+        val now = clock.millis()
+        val (first, second, third) = entries(repository)
+        assertIs<Expiry.Valid>(first.expiry(now))
+        assertTrue(assertIs<Expiry.Valid>(second.expiry(now)).daysLeft > 0)
+        assertEquals(Expiry.None, third.expiry(now))
+        assertNull(third.reuseOf("nunca usada"))
     }
 
     @Test
