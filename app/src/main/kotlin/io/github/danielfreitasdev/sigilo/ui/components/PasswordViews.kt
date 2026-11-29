@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isSensitiveData
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -102,7 +103,14 @@ fun PasswordText(password: String, revealed: Boolean, modifier: Modifier = Modif
     Text(
         text = text,
         modifier = modifier.clearAndSetSemantics {
-            if (revealed) this.text = AnnotatedString(password) else contentDescription = hidden
+            if (revealed) {
+                this.text = AnnotatedString(password)
+                // Leitores de tela continuam lendo; quem não é ferramenta de acessibilidade deixa de ver
+                // este texto na árvore da tela (o Android 14 em diante respeita a marca).
+                isSensitiveData = true
+            } else {
+                contentDescription = hidden
+            }
         },
         style = style,
         color = letters
