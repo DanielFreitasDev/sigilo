@@ -1,0 +1,93 @@
+package io.github.danielfreitasdev.sigilo.core.model
+
+import java.util.concurrent.TimeUnit.DAYS
+import java.util.concurrent.TimeUnit.HOURS
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import org.junit.Test
+
+class VaultEntryTest {
+    private val created = 1_000_000_000_000L
+    private val entry = VaultEntry(
+        id = "1",
+        title = "GLPI",
+        password = "primeira",
+        passwordSince = created,
+        rotationDays = 60,
+        createdAt = created,
+        updatedAt = created
+    )
+
+    @Test
+    fun `item sem validade nunca vence`() {
+        assertEquals(Expiry.None, entry.copy(rotationDays = 0).expiry(created + DAYS.toMillis(5000)))
+    }
+
+    @Test
+    fun `conta os dias que faltam arredondando para cima`() {
+        assertEquals(Expiry.Valid(60), entry.expiry(created))
+        assertEquals(Expiry.Valid(60), entry.expiry(created + HOURS.toMillis(1)))
+        assertEquals(Expiry.Valid(59), entry.expiry(created + DAYS.toMillis(1)))
+    }
+
+    @Test
+    fun `avisa quando faltam sete dias ou menos`() {
+        assertEquals(Expiry.Valid(8), entry.expiry(created + DAYS.toMillis(52)))
+        assertEquals(Expiry.Soon(7), entry.expiry(created + DAYS.toMillis(53)))
+        assertEquals(Expiry.Soon(1), entry.expiry(created + DAYS.toMillis(60) - 1))
+    }
+
+    @Test
+    fun `vence exatamente no prazo e conta os dias de atraso`() {
+        assertEquals(Expiry.Expired(0), entry.expiry(created + DAYS.toMillis(60)))
+        assertEquals(Expiry.Expired(3), entry.expiry(created + DAYS.toMillis(63)))
+    }
+
+    @Test
+    fun `trocar a senha manda a anterior para o topo do historico e reinicia o prazo`() {
+        val later = created + DAYS.toMillis(58)
+        val muchLater = later + DAYS.toMillis(60)
+
+        val twice = entry.withNewPassword("segunda", later).withNewPassword("terceira", muchLater)
+
+        assertEquals("terceira", twice.password)
+        assertEquals(muchLater, twice.passwordSince)
+        assertEquals(
+            listOf(PasswordRecord("segunda", later, muchLater), PasswordRecord("primeira", created, later)),
+            twice.history
+        )
+        assertEquals(Expiry.Valid(60), twice.expiry(muchLater))
+    }
+
+    @Test
+    fun `detecta senha repetida seja a atual ou uma antiga`() {
+        val later = created + DAYS.toMillis(58)
+        val changed = entry.withNewPassword("segunda", later)
+
+        assertEquals(PasswordReuse.Current, changed.reuseOf("segunda"))
+        assertEquals(PasswordReuse.Previous(usedUntil = later), changed.reuseOf("primeira"))
+        assertNull(changed.reuseOf("Primeira"))
+        assertEquals(setOf("primeira", "segunda"), changed.allPasswords)
+    }
+
+    @Test
+    fun `recusa trocar pela mesma senha ou por senha vazia`() {
+        assertFailsWith<IllegalArgumentException> { entry.withNewPassword("primeira", created) }
+        assertFailsWith<IllegalArgumentException> { entry.withNewPassword("", created) }
+    }
+
+    @Test
+    fun `o texto de depuracao nunca revela senhas`() {
+        val text = entry.withNewPassword("segunda", created + 1).toString() + VaultContent(entries = listOf(entry))
+
+        assertEquals(false, text.contains("primeira") || text.contains("segunda"))
+    }
+
+    @Test
+    fun `detalhes exigem nome e validade plausivel`() {
+        assertFailsWith<IllegalArgumentException> { EntryDetails(title = "  ") }
+        assertFailsWith<IllegalArgumentException> { EntryDetails(title = "x", rotationDays = -1) }
+        assertFailsWith<IllegalArgumentException> { EntryDetails(title = "x", rotationDays = 100_000) }
+    }
+}

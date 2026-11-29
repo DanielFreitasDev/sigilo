@@ -28,3 +28,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "sigilo"
 
+include(":core")
