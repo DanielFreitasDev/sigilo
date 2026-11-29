@@ -68,7 +68,8 @@ data class VaultEntry(
     fun withNewPassword(newPassword: String, now: Long): VaultEntry {
         require(newPassword.isNotEmpty()) { "a nova senha não pode ser vazia" }
         require(newPassword != password) { "a nova senha é igual à atual" }
-        val retired = PasswordRecord(password = password, since = passwordSince, until = now)
+        // Se o relógio do aparelho voltou, o período não pode terminar antes de começar.
+        val retired = PasswordRecord(password = password, since = passwordSince, until = maxOf(now, passwordSince))
         return copy(password = newPassword, passwordSince = now, history = listOf(retired) + history, updatedAt = now)
     }
 

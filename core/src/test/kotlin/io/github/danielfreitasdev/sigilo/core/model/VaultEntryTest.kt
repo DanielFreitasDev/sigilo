@@ -61,6 +61,18 @@ class VaultEntryTest {
     }
 
     @Test
+    fun `relogio voltando nao cria periodo que termina antes de comecar`() {
+        val clockWentBack = created - DAYS.toMillis(3)
+
+        val changed = entry.withNewPassword("segunda", clockWentBack)
+
+        val retired = changed.history.single()
+        assertEquals(created, retired.since)
+        assertEquals(created, retired.until)
+        assertEquals(clockWentBack, changed.passwordSince)
+    }
+
+    @Test
     fun `detecta senha repetida seja a atual ou uma antiga`() {
         val later = created + DAYS.toMillis(58)
         val changed = entry.withNewPassword("segunda", later)
