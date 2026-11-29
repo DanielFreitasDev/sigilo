@@ -14,22 +14,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,13 +35,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -61,15 +59,25 @@ import io.github.danielfreitasdev.sigilo.core.vault.VaultRepository
 import io.github.danielfreitasdev.sigilo.core.vault.VaultState
 import io.github.danielfreitasdev.sigilo.data.StrengthService
 import io.github.danielfreitasdev.sigilo.ui.LocalAppContainer
-import io.github.danielfreitasdev.sigilo.ui.components.EntryAvatar
-import io.github.danielfreitasdev.sigilo.ui.components.GradientButton
+import io.github.danielfreitasdev.sigilo.ui.brand.EntrySigil
+import io.github.danielfreitasdev.sigilo.ui.components.CopyButton
+import io.github.danielfreitasdev.sigilo.ui.components.FloatingScaffold
+import io.github.danielfreitasdev.sigilo.ui.components.GlassIconButton
 import io.github.danielfreitasdev.sigilo.ui.components.PasswordText
+import io.github.danielfreitasdev.sigilo.ui.components.PrimaryButton
+import io.github.danielfreitasdev.sigilo.ui.components.ScreenPadding
+import io.github.danielfreitasdev.sigilo.ui.components.SectionLabel
+import io.github.danielfreitasdev.sigilo.ui.components.Segment
+import io.github.danielfreitasdev.sigilo.ui.components.SegmentGap
+import io.github.danielfreitasdev.sigilo.ui.components.SegmentPosition
 import io.github.danielfreitasdev.sigilo.ui.components.SigiloCard
 import io.github.danielfreitasdev.sigilo.ui.components.StrengthMeter
 import io.github.danielfreitasdev.sigilo.ui.components.expiredLabel
 import io.github.danielfreitasdev.sigilo.ui.guardVaultWrite
 import io.github.danielfreitasdev.sigilo.ui.rememberSecretCopier
 import io.github.danielfreitasdev.sigilo.ui.theme.LocalSigiloColors
+import io.github.danielfreitasdev.sigilo.ui.theme.PasswordTextStyle
+import io.github.danielfreitasdev.sigilo.ui.theme.TABULAR_FIGURES
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -86,10 +94,7 @@ private val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 internal fun formatDate(epochMillis: Long): String = DATE.format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
 
-internal fun VaultState.entry(id: String): VaultEntry? = (this as? VaultState.Unlocked)?.entries?.firstOrNull {
-    it.id ==
-        id
-}
+internal fun VaultState.entry(id: String): VaultEntry? = (this as? VaultState.Unlocked)?.entries?.firstOrNull { it.id == id }
 
 class EntryDetailViewModel(
     private val vault: VaultRepository,
@@ -141,129 +146,108 @@ fun EntryDetailScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onChan
         return
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
-                    }
-                },
-                actions = {
-                    IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, stringResource(R.string.action_edit)) }
-                    IconButton(onClick = {
-                        confirmDelete = true
-                    }) { Icon(Icons.Rounded.Delete, stringResource(R.string.action_delete)) }
-                }
-            )
+    FloatingScaffold(
+        onBack = onBack,
+        actions = {
+            GlassIconButton(Icons.Rounded.Edit, stringResource(R.string.action_edit), onEdit)
+            GlassIconButton(Icons.Rounded.Delete, stringResource(R.string.action_delete), { confirmDelete = true })
         }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(padding)
+                .padding(horizontal = ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                EntryAvatar(current.title, size = 64.dp)
-                Column(Modifier.padding(start = 16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                // O selo do item em destaque, girando devagar: é o "rosto" desta senha.
+                EntrySigil(current.title, size = 112.dp, turning = true)
+                Text(
+                    text = current.title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 16.dp).semantics { heading() }
+                )
+                if (current.url.isNotBlank()) {
                     Text(
-                        current.title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        text = current.url,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp)
                     )
-                    if (current.url.isNotBlank()) {
-                        Text(
-                            current.url,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                 }
             }
+
+            CurrentPasswordCard(current, viewModel.strength, onCopy = copy)
 
             if (current.username.isNotBlank()) {
                 val usernameLabel = stringResource(R.string.field_entry_username)
                 SigiloCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(
-                                usernameLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(current.username, style = MaterialTheme.typography.bodyLarge)
+                            FieldLabel(usernameLabel)
+                            Text(current.username, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 2.dp))
                         }
-                        IconButton(onClick = { copy(usernameLabel, current.username) }) {
-                            Icon(Icons.Rounded.ContentCopy, stringResource(R.string.action_copy_username))
-                        }
+                        CopyButton(stringResource(R.string.action_copy_username), { copy(usernameLabel, current.username) })
                     }
                 }
             }
 
-            CurrentPasswordCard(current, viewModel.strength, onCopy = copy)
-
             val expiry = current.expiry(container.clock.millis())
             if (expiry !is Expiry.None) RotationCard(current, expiry)
 
-            GradientButton(
+            PrimaryButton(
                 text = stringResource(R.string.detail_change_password),
                 onClick = onChangePassword,
                 icon = Icons.Rounded.Autorenew,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
             )
 
             if (current.notes.isNotBlank()) {
                 SigiloCard {
-                    Text(
-                        stringResource(R.string.field_notes),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        current.notes,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
+                    FieldLabel(stringResource(R.string.field_notes))
+                    Text(current.notes, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
                 }
             }
 
-            Text(
-                text = if (current.history.isEmpty()) {
+            SectionLabel(
+                if (current.history.isEmpty()) {
                     stringResource(R.string.detail_history)
                 } else {
                     pluralStringResource(R.plurals.detail_history_title, current.history.size, current.history.size)
-                },
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 8.dp)
+                }
             )
             if (current.history.isEmpty()) {
                 Text(
                     stringResource(R.string.detail_history_empty),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 6.dp)
                 )
-            }
-            current.history.forEachIndexed { index, record ->
-                HistoryRow(record, onCopy = copy, onDelete = { historyToDelete = index })
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
+                    current.history.forEachIndexed { index, record ->
+                        HistoryRow(
+                            record = record,
+                            position = SegmentPosition.of(index, current.history.size),
+                            onCopy = copy,
+                            onDelete = { historyToDelete = index }
+                        )
+                    }
+                }
             }
 
             Text(
-                text = stringResource(
-                    R.string.detail_dates,
-                    formatDate(current.createdAt),
-                    formatDate(current.updatedAt)
-                ),
+                text = stringResource(R.string.detail_dates, formatDate(current.createdAt), formatDate(current.updatedAt)),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
             )
         }
     }
@@ -295,39 +279,43 @@ fun EntryDetailScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onChan
 }
 
 @Composable
+internal fun FieldLabel(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+}
+
+@Composable
+internal fun RevealButton(revealed: Boolean, onToggle: () -> Unit) {
+    IconButton(onClick = onToggle) {
+        Icon(
+            imageVector = if (revealed) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+            contentDescription = stringResource(if (revealed) R.string.action_hide else R.string.action_show),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
 private fun CurrentPasswordCard(entry: VaultEntry, strength: PasswordStrength?, onCopy: (String, String) -> Unit) {
     var revealed by remember { mutableStateOf(false) }
     val label = stringResource(R.string.label_password)
     SigiloCard {
-        Text(
-            stringResource(R.string.detail_current_password),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        PasswordText(entry.password, revealed, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FilledTonalButton(onClick = { revealed = !revealed }, modifier = Modifier.weight(1f)) {
-                Icon(
-                    if (revealed) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    stringResource(if (revealed) R.string.action_hide else R.string.action_show),
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
-            FilledTonalButton(onClick = { onCopy(label, entry.password) }, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.action_copy), modifier = Modifier.padding(start = 8.dp))
-            }
+        FieldLabel(stringResource(R.string.detail_current_password))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PasswordText(
+                password = entry.password,
+                revealed = revealed,
+                modifier = Modifier.weight(1f),
+                style = PasswordTextStyle.copy(fontSize = 20.sp, lineHeight = 30.sp)
+            )
+            RevealButton(revealed) { revealed = !revealed }
+            CopyButton(stringResource(R.string.action_copy), { onCopy(label, entry.password) })
         }
-        StrengthMeter(strength, modifier = Modifier.padding(top = 16.dp))
+        StrengthMeter(strength, modifier = Modifier.padding(top = 10.dp))
         Text(
             text = stringResource(R.string.detail_in_use_since, formatDate(entry.passwordSince)),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 10.dp)
+            modifier = Modifier.padding(top = 12.dp)
         )
     }
 }
@@ -339,20 +327,20 @@ private fun RotationCard(entry: VaultEntry, expiry: Expiry) {
     val (daysLeft, tint) = when (expiry) {
         is Expiry.Valid -> expiry.daysLeft to MaterialTheme.colorScheme.primary
         is Expiry.Soon -> expiry.daysLeft to colors.warning
-        is Expiry.Expired -> 0 to colors.danger
+        is Expiry.Expired -> 0 to MaterialTheme.colorScheme.error
         Expiry.None -> return
     }
     val remaining by animateFloatAsState(
         targetValue = (daysLeft.toFloat() / entry.rotationDays).coerceIn(0f, 1f),
-        animationSpec = tween(700),
+        animationSpec = tween(900),
         label = "prazo"
     )
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     SigiloCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(64.dp)) {
-                    val stroke = 7.dp.toPx()
+                Canvas(Modifier.size(60.dp)) {
+                    val stroke = 6.dp.toPx()
                     val arc = Size(size.width - stroke, size.height - stroke)
                     val origin = Offset(stroke / 2, stroke / 2)
                     drawArc(track, 0f, 360f, useCenter = false, topLeft = origin, size = arc, style = Stroke(stroke))
@@ -366,18 +354,18 @@ private fun RotationCard(entry: VaultEntry, expiry: Expiry) {
                         style = Stroke(stroke, cap = StrokeCap.Round)
                     )
                 }
-                Text(daysLeft.toString(), style = MaterialTheme.typography.titleMedium, color = tint)
+                Text(
+                    text = daysLeft.toString(),
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TABULAR_FIGURES),
+                    color = tint
+                )
             }
             Column(Modifier.padding(start = 16.dp)) {
                 val headline = when (expiry) {
                     is Expiry.Expired -> expiredLabel(expiry)
                     else -> pluralStringResource(R.plurals.expiry_soon, daysLeft, daysLeft)
                 }
-                Text(
-                    headline.replaceFirstChar(Char::uppercaseChar),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = tint
-                )
+                Text(headline.replaceFirstChar(Char::uppercaseChar), style = MaterialTheme.typography.titleMedium, color = tint)
                 Text(
                     text = pluralStringResource(
                         R.plurals.detail_rotation_info,
@@ -394,28 +382,23 @@ private fun RotationCard(entry: VaultEntry, expiry: Expiry) {
 }
 
 @Composable
-private fun HistoryRow(record: PasswordRecord, onCopy: (String, String) -> Unit, onDelete: () -> Unit) {
+private fun HistoryRow(record: PasswordRecord, position: SegmentPosition, onCopy: (String, String) -> Unit, onDelete: () -> Unit) {
     var revealed by remember { mutableStateOf(false) }
     val label = stringResource(R.string.label_old_password)
-    SigiloCard {
-        Text(
-            text = stringResource(R.string.detail_history_period, formatDate(record.since), formatDate(record.until)),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PasswordText(record.password, revealed, modifier = Modifier.weight(1f))
-            IconButton(onClick = { revealed = !revealed }) {
-                Icon(
-                    imageVector = if (revealed) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                    contentDescription = stringResource(if (revealed) R.string.action_hide else R.string.action_show)
-                )
-            }
-            IconButton(onClick = {
-                onCopy(label, record.password)
-            }) { Icon(Icons.Rounded.ContentCopy, stringResource(R.string.action_copy)) }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Rounded.Delete, stringResource(R.string.action_delete_from_history))
+    Segment(position) {
+        Column(Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp, end = 4.dp)) {
+            FieldLabel(stringResource(R.string.detail_history_period, formatDate(record.since), formatDate(record.until)))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PasswordText(record.password, revealed, modifier = Modifier.weight(1f))
+                RevealButton(revealed) { revealed = !revealed }
+                CopyButton(stringResource(R.string.action_copy), { onCopy(label, record.password) })
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        Icons.Rounded.Delete,
+                        contentDescription = stringResource(R.string.action_delete_from_history),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

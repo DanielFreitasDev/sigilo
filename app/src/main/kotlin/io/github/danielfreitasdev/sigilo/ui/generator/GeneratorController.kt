@@ -21,7 +21,10 @@ import kotlinx.coroutines.launch
 
 enum class GeneratorMode { RANDOM, WORD }
 
-data class Suggestion(val password: String, val strength: PasswordStrength?)
+data class Suggestion(val password: String, val strength: PasswordStrength?) {
+    // Nunca deixar uma senha escapar para log ou relatório de erro por um toString acidental.
+    override fun toString(): String = "Suggestion(strength=${strength?.level})"
+}
 
 /**
  * Estado do painel de sugestões de senha, usado em três lugares: ao cadastrar um item, ao trocar

@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.danielfreitasdev.sigilo.AppContainer
+import io.github.danielfreitasdev.sigilo.AppNotice
 import io.github.danielfreitasdev.sigilo.core.vault.VaultState
 import io.github.danielfreitasdev.sigilo.ui.onboarding.OnboardingScreen
 import io.github.danielfreitasdev.sigilo.ui.unlock.UnlockScreen
@@ -64,6 +65,15 @@ fun SigiloRoot(container: AppContainer) {
     val openVault: OpenVaultViewModels = viewModel()
     LaunchedEffect(stage) {
         if (stage != Stage.OPEN) openVault.discard()
+    }
+    // Um backup aberto com o Sigilo só é restaurado onde ainda não há cofre. Havendo um, o arquivo
+    // é ignorado e o dono fica sabendo por quê, em vez de nada acontecer.
+    val incomingBackup by container.incomingBackup.collectAsStateWithLifecycle()
+    LaunchedEffect(incomingBackup, stage) {
+        if (incomingBackup != null && (stage == Stage.LOCKED || stage == Stage.OPEN)) {
+            container.incomingBackup.value = null
+            container.notices.value = AppNotice.RESTORE_NEEDS_EMPTY_APP
+        }
     }
     CompositionLocalProvider(LocalAppContainer provides container) {
         AnimatedContent(

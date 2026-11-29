@@ -1,6 +1,7 @@
 package io.github.danielfreitasdev.sigilo
 
 import android.content.Context
+import android.net.Uri
 import android.os.PowerManager
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -44,7 +45,10 @@ enum class AppNotice {
     AUTO_BACKUP_SETUP_FAILED,
 
     /** O cofre mudou e o destino do backup automático não recebeu a cópia. */
-    AUTO_BACKUP_FAILED
+    AUTO_BACKUP_FAILED,
+
+    /** Um arquivo de backup foi aberto com o Sigilo, mas este aparelho já tem um cofre. */
+    RESTORE_NEEDS_EMPTY_APP
 }
 
 /**
@@ -92,6 +96,12 @@ class AppContainer(
         appContext.getSystemService(PowerManager::class.java)?.isInteractive ?: true
     }
     val notices = MutableStateFlow<AppNotice?>(null)
+
+    /**
+     * Arquivo de backup que chegou por "abrir com" (de um gerenciador de arquivos ou do Quick Share),
+     * esperando a tela de primeiro acesso restaurá-lo. Só o endereço: o conteúdo é lido na hora.
+     */
+    val incomingBackup = MutableStateFlow<Uri?>(null)
     val backup = BackupManager(appContext, vault, settings, ContentResolverDocuments(appContext), scope, notices, clock)
 
     fun close() = scope.cancel()

@@ -134,6 +134,7 @@
     <string name="error_unreadable_file">Não foi possível ler esse arquivo.</string>
     <string name="error_wrong_backup_password">Essa não é a senha mestra deste backup.</string>
     <string name="error_invalid_backup">O arquivo não é um backup do Sigilo ou está corrompido.</string>
+    <string name="error_newer_backup">Esse backup foi feito por uma versão mais nova do Sigilo. Atualize o app e tente de novo.</string>
 
     <!-- Desbloqueio -->
     <string name="unlock_greeting">Olá, %1$s</string>
@@ -147,6 +148,7 @@
     </plurals>
     <string name="unlock_wrong_password_last">Senha incorreta.</string>
     <string name="unlock_damaged">O arquivo do cofre está danificado. Limpe os dados do app nas configurações do Android e restaure um backup.</string>
+    <string name="unlock_newer_version">Este cofre foi gravado por uma versão mais nova do Sigilo. Atualize o app para abri-lo.</string>
     <string name="unlock_biometric_invalidated">A biometria foi desativada porque as digitais do aparelho mudaram ou a senha mestra foi trocada. Entre com a senha mestra e reative nos Ajustes.</string>
     <string name="biometric_enroll_title">Ativar biometria</string>
     <string name="biometric_unlock_title">Abrir o cofre</string>
@@ -280,15 +282,32 @@
     <string name="settings_screenshots_text">Também esconde o app na lista de recentes.</string>
     <string name="settings_master_password">Trocar senha mestra</string>
     <string name="settings_master_password_text">Gera também uma chave nova para o cofre.</string>
-    <string name="settings_section_backup">Backup</string>
-    <string name="settings_backup">Exportar backup cifrado</string>
-    <string name="settings_backup_text">Um arquivo que só abre com a sua senha mestra. Guarde fora do celular.</string>
+    <string name="settings_section_backup">Backup e troca de aparelho</string>
+    <string name="settings_backup">Salvar uma cópia agora</string>
     <string name="backup_file_name" translatable="false">sigilo-backup-%1$s.sgl</string>
     <string name="backup_saved">Backup salvo. Ele só abre com a senha mestra de hoje.</string>
     <string name="backup_failed">O backup NÃO foi salvo. Exporte de novo.</string>
     <string name="auto_backup_enabled">Backup automático ligado. Cada mudança no cofre vai para o arquivo escolhido.</string>
     <string name="auto_backup_setup_failed">Não deu para gravar no arquivo escolhido. O backup automático não mudou. Escolha outro lugar.</string>
     <string name="auto_backup_failed">O backup automático falhou e a cópia está desatualizada. Confira o destino nos Ajustes.</string>
+    <string name="backup_auto_file_name" translatable="false">sigilo-backup.sgl</string>
+    <string name="settings_auto_backup">Backup automático</string>
+    <string name="settings_auto_backup_off">Escolha um arquivo uma vez e o Sigilo o mantém em dia a cada mudança.</string>
+    <string name="settings_auto_backup_ok">Em dia · %1$s</string>
+    <string name="settings_auto_backup_pending">Atualizando %1$s…</string>
+    <string name="settings_auto_backup_failing">Não consegui gravar em %1$s. A cópia de lá está desatualizada.</string>
+    <string name="settings_auto_backup_retry">Tentar de novo</string>
+    <string name="settings_backup_last">Último backup: %1$s</string>
+    <string name="settings_backup_never">Nenhum backup ainda. Guarde uma cópia fora do celular.</string>
+    <string name="settings_backup_share">Enviar para outro aparelho</string>
+    <string name="settings_backup_share_text">Manda o arquivo cifrado pelo compartilhamento do Android. No outro aparelho, abra-o com o Sigilo.</string>
+    <string name="settings_backup_share_title">Enviar backup cifrado</string>
+    <string name="settings_backup_note">O backup só abre com a senha mestra que valia quando ele foi feito. Sem a senha mestra, nem o backup recupera o cofre.</string>
+    <string name="home_backup_never">Você ainda não tem backup. Se o aparelho quebrar ou for formatado, as senhas se perdem.</string>
+    <string name="home_backup_stale">Há alterações que ainda não estão no backup. O último é de %1$s.</string>
+    <string name="home_backup_failing">O backup automático não está conseguindo gravar. Confira nos Ajustes.</string>
+    <string name="restore_needs_empty_app">Este aparelho já tem um cofre. Um backup só pode ser restaurado num Sigilo sem cofre.</string>
+    <string name="restore_open_label">Restaurar backup do Sigilo</string>
     <string name="settings_section_account">Geral</string>
     <string name="settings_offline">Sem acesso à internet</string>
     <string name="settings_offline_text">O app não tem a permissão de rede: o cofre não sai do aparelho.</string>
@@ -302,6 +321,7 @@
     <string name="master_current">Senha mestra atual</string>
     <string name="master_new">Nova senha mestra</string>
     <string name="master_wrong_current">Senha mestra atual incorreta.</string>
+    <string name="master_same_as_current">A nova senha mestra é igual à atual.</string>
     <string name="master_save">Trocar senha mestra</string>
     <string name="master_changed">Senha mestra trocada.</string>
     <string name="master_changed_biometrics_off">Senha mestra trocada. Reative a biometria nos Ajustes.</string>

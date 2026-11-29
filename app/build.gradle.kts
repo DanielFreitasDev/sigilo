@@ -123,6 +123,7 @@ kotlin {
         jvmTarget = JvmTarget.JVM_17
         allWarningsAsErrors = true
         optIn.add("androidx.compose.material3.ExperimentalMaterial3Api")
+        optIn.add("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
     }
 }
 
@@ -151,6 +152,8 @@ dependencies {
     implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
     debugImplementation(libs.androidx.compose.ui.tooling)
     // Acrescenta ao manifesto de debug a Activity vazia que a regra de teste do Compose abre.
     debugImplementation(libs.androidx.compose.ui.test.manifest)

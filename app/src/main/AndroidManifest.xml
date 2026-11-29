@@ -8,6 +8,9 @@
     -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
+    <!-- Permite pedir ao Android que nenhum outro app desenhe por cima das telas do cofre. -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+
     <!--
         allowBackup desligado: o cofre nunca vai para o backup automático do Google nem para a
         transferência entre aparelhos. A cópia de segurança é o arquivo cifrado exportado nos Ajustes.
@@ -27,13 +30,30 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Sigilo.Starting"
         tools:targetApi="tiramisu">
+        <!--
+            singleTask: abrir um backup a partir de outro app traz esta mesma tela para a frente, em
+            vez de criar uma segunda cópia do Sigilo dentro da tarefa do outro app.
+        -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!--
+                "Abrir com o Sigilo" num arquivo de backup recebido (Quick Share, e-mail, gerenciador
+                de arquivos). O Android não conhece o tipo ".sgl", então o arquivo chega como "dados
+                binários" genéricos; por isso o filtro é por esse tipo, e não pela extensão.
+            -->
+            <intent-filter android:label="@string/restore_open_label">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
 

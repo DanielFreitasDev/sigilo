@@ -5,25 +5,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,7 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -48,9 +36,16 @@ import io.github.danielfreitasdev.sigilo.core.strength.PasswordStrength
 import io.github.danielfreitasdev.sigilo.core.vault.VaultRepository
 import io.github.danielfreitasdev.sigilo.data.StrengthService
 import io.github.danielfreitasdev.sigilo.ui.LocalAppContainer
-import io.github.danielfreitasdev.sigilo.ui.components.GradientButton
+import io.github.danielfreitasdev.sigilo.ui.components.Callout
+import io.github.danielfreitasdev.sigilo.ui.components.CalloutTone
+import io.github.danielfreitasdev.sigilo.ui.components.CopyButton
+import io.github.danielfreitasdev.sigilo.ui.components.FloatingScaffold
 import io.github.danielfreitasdev.sigilo.ui.components.PasswordText
+import io.github.danielfreitasdev.sigilo.ui.components.PrimaryButton
+import io.github.danielfreitasdev.sigilo.ui.components.ScreenPadding
+import io.github.danielfreitasdev.sigilo.ui.components.ScreenTitle
 import io.github.danielfreitasdev.sigilo.ui.components.SecretField
+import io.github.danielfreitasdev.sigilo.ui.components.SectionLabel
 import io.github.danielfreitasdev.sigilo.ui.components.SigiloCard
 import io.github.danielfreitasdev.sigilo.ui.components.StrengthMeter
 import io.github.danielfreitasdev.sigilo.ui.generator.GeneratorController
@@ -58,7 +53,6 @@ import io.github.danielfreitasdev.sigilo.ui.generator.GeneratorPanel
 import io.github.danielfreitasdev.sigilo.ui.generator.SuggestionAction
 import io.github.danielfreitasdev.sigilo.ui.guardVaultWrite
 import io.github.danielfreitasdev.sigilo.ui.rememberSecretCopier
-import io.github.danielfreitasdev.sigilo.ui.theme.LocalSigiloColors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -85,18 +79,14 @@ class ChangePasswordViewModel(
     init {
         viewModelScope.launch {
             snapshotFlow { newPassword.text.toString() }.collectLatest { secret ->
-                strength =
-                    if (secret.isEmpty()) {
-                        null
-                    } else {
-                        strengthService.estimate(
-                            secret,
-                            listOfNotNull(entry?.title, entry?.username)
-                        )
-                    }
+                // As senhas já usadas no item entram como pistas conhecidas: trocar "Senha@2024" por
+                // "Senha@2025" não pode sair como uma senha forte.
+                strength = if (secret.isEmpty()) null else strengthService.estimate(secret, knownHints)
             }
         }
     }
+
+    private val knownHints: List<String> = listOfNotNull(entry?.title, entry?.username) + entry?.allPasswords.orEmpty()
 
     val reuse: PasswordReuse? get() = newPassword.text.toString().takeIf { it.isNotEmpty() }?.let { entry?.reuseOf(it) }
 
@@ -107,14 +97,17 @@ class ChangePasswordViewModel(
         if (!canSave) return
         saving = true
         viewModelScope.launch {
+            var saved = false
             try {
                 val chosen = newPassword.text.toString()
-                notices.guardVaultWrite {
+                saved = notices.guardVaultWrite {
                     vault.changePassword(id, chosen)
                     onSaved(chosen)
                 }
             } finally {
-                saving = false
+                // Depois de salvar, o botão continua ocupado até a tela sair de cena: um segundo
+                // toque durante a animação de saída tentaria trocar para a mesma senha.
+                if (!saved) saving = false
             }
         }
     }
@@ -133,81 +126,10 @@ fun ChangePasswordScreen(id: String, onBack: () -> Unit, onSaved: (newPassword: 
     var confirmReuse by remember { mutableStateOf(false) }
     val reuse = viewModel.reuse
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.change_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.change_intro, entry.title),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            // A senha atual fica à mão: o sistema costuma pedi-la antes de aceitar a nova.
-            var revealed by remember { mutableStateOf(false) }
-            val currentLabel = stringResource(R.string.label_current_password)
-            SigiloCard {
-                Text(
-                    stringResource(R.string.change_step_current),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    PasswordText(entry.password, revealed, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { revealed = !revealed }) {
-                        Icon(
-                            imageVector = if (revealed) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                            contentDescription = stringResource(
-                                if (revealed) R.string.action_hide else R.string.action_show
-                            )
-                        )
-                    }
-                    IconButton(onClick = { copy(currentLabel, entry.password) }) {
-                        Icon(Icons.Rounded.ContentCopy, stringResource(R.string.action_copy_current))
-                    }
-                }
-            }
-
-            val newLabel = stringResource(R.string.label_new_password)
-            SigiloCard {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // De propósito não há "copiar" aqui: a senha nova só vai para a área de
-                    // transferência depois de salva. Copiar antes convidaria a trocá-la no sistema e
-                    // perdê-la se o cofre trancasse no caminho.
-                    SecretField(state = viewModel.newPassword, label = newLabel, isError = reuse != null)
-                    StrengthMeter(viewModel.strength)
-                    when (reuse) {
-                        PasswordReuse.Current -> ReuseWarning(stringResource(R.string.change_same_as_current))
-
-                        is PasswordReuse.Previous -> ReuseWarning(
-                            stringResource(R.string.change_already_used, formatDate(reuse.usedUntil))
-                        )
-
-                        null -> Unit
-                    }
-                }
-            }
-
-            GradientButton(
+    FloatingScaffold(
+        onBack = onBack,
+        dock = {
+            PrimaryButton(
                 text = stringResource(R.string.change_save),
                 onClick = { if (reuse is PasswordReuse.Previous) confirmReuse = true else viewModel.save(onSaved) },
                 enabled = viewModel.canSave || viewModel.saving,
@@ -215,12 +137,57 @@ fun ChangePasswordScreen(id: String, onBack: () -> Unit, onSaved: (newPassword: 
                 icon = Icons.Rounded.Check,
                 modifier = Modifier.fillMaxWidth()
             )
-
-            Text(
-                stringResource(R.string.change_suggestions_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(top = 10.dp)
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(padding)
+                .padding(horizontal = ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ScreenTitle(
+                title = stringResource(R.string.change_title),
+                subtitle = stringResource(R.string.change_intro, entry.title),
+                modifier = Modifier.padding(bottom = 8.dp)
             )
+
+            // A senha atual fica à mão: o sistema costuma pedi-la antes de aceitar a nova.
+            var revealed by remember { mutableStateOf(false) }
+            val currentLabel = stringResource(R.string.label_current_password)
+            SigiloCard {
+                FieldLabel(stringResource(R.string.change_step_current))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PasswordText(entry.password, revealed, modifier = Modifier.weight(1f))
+                    RevealButton(revealed) { revealed = !revealed }
+                    CopyButton(stringResource(R.string.action_copy_current), { copy(currentLabel, entry.password) })
+                }
+            }
+
+            // De propósito não há "copiar" aqui: a senha nova só vai para a área de transferência
+            // depois de salva. Copiar antes convidaria a trocá-la no sistema e perdê-la se o cofre
+            // trancasse no caminho.
+            SecretField(
+                state = viewModel.newPassword,
+                label = stringResource(R.string.label_new_password),
+                isError = reuse != null,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            StrengthMeter(viewModel.strength)
+            when (reuse) {
+                PasswordReuse.Current -> Callout(Icons.Rounded.Warning, stringResource(R.string.change_same_as_current), CalloutTone.DANGER)
+
+                is PasswordReuse.Previous -> Callout(
+                    Icons.Rounded.Warning,
+                    stringResource(R.string.change_already_used, formatDate(reuse.usedUntil)),
+                    CalloutTone.DANGER
+                )
+
+                null -> Unit
+            }
+
+            SectionLabel(stringResource(R.string.change_suggestions_title))
             GeneratorPanel(viewModel.suggestions, SuggestionAction.USE, onPick = {
                 viewModel.newPassword.setTextAndPlaceCursorAtEnd(it)
             })
@@ -238,14 +205,5 @@ fun ChangePasswordScreen(id: String, onBack: () -> Unit, onSaved: (newPassword: 
             },
             onDismiss = { confirmReuse = false }
         )
-    }
-}
-
-@Composable
-private fun ReuseWarning(text: String) {
-    val tint = LocalSigiloColors.current.danger
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.Warning, contentDescription = null, tint = tint)
-        Text(text, color = tint, style = MaterialTheme.typography.bodySmall)
     }
 }

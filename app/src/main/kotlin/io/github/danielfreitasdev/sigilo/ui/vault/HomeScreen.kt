@@ -1,18 +1,21 @@
 package io.github.danielfreitasdev.sigilo.ui.vault
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -21,22 +24,22 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -53,14 +56,26 @@ import io.github.danielfreitasdev.sigilo.core.model.Expiry
 import io.github.danielfreitasdev.sigilo.core.model.VaultEntry
 import io.github.danielfreitasdev.sigilo.core.vault.VaultRepository
 import io.github.danielfreitasdev.sigilo.core.vault.VaultState
+import io.github.danielfreitasdev.sigilo.data.BackupStatus
 import io.github.danielfreitasdev.sigilo.ui.LocalAppContainer
-import io.github.danielfreitasdev.sigilo.ui.components.EntryAvatar
+import io.github.danielfreitasdev.sigilo.ui.brand.EntrySigil
+import io.github.danielfreitasdev.sigilo.ui.brand.SealMark
+import io.github.danielfreitasdev.sigilo.ui.components.Callout
+import io.github.danielfreitasdev.sigilo.ui.components.CalloutTone
+import io.github.danielfreitasdev.sigilo.ui.components.CopyButton
 import io.github.danielfreitasdev.sigilo.ui.components.ExpiryBadge
-import io.github.danielfreitasdev.sigilo.ui.components.GradientButton
-import io.github.danielfreitasdev.sigilo.ui.components.SigiloCard
-import io.github.danielfreitasdev.sigilo.ui.components.SigiloMark
+import io.github.danielfreitasdev.sigilo.ui.components.FloatingScaffold
+import io.github.danielfreitasdev.sigilo.ui.components.GlassIconButton
+import io.github.danielfreitasdev.sigilo.ui.components.PrimaryButton
+import io.github.danielfreitasdev.sigilo.ui.components.ScreenPadding
+import io.github.danielfreitasdev.sigilo.ui.components.ScreenTitle
+import io.github.danielfreitasdev.sigilo.ui.components.SectionLabel
+import io.github.danielfreitasdev.sigilo.ui.components.Segment
+import io.github.danielfreitasdev.sigilo.ui.components.SegmentGap
+import io.github.danielfreitasdev.sigilo.ui.components.SegmentPosition
 import io.github.danielfreitasdev.sigilo.ui.rememberSecretCopier
 import io.github.danielfreitasdev.sigilo.ui.theme.LocalSigiloColors
+import io.github.danielfreitasdev.sigilo.ui.theme.TABULAR_FIGURES
 import java.text.Collator
 import java.text.Normalizer
 import java.time.Clock
@@ -85,10 +100,13 @@ data class HomeState(
 class HomeViewModel(vault: VaultRepository, private val clock: Clock) : ViewModel() {
     val query = TextFieldState()
 
+    // O valor inicial já sai do cofre aberto: começar de um estado vazio mostraria "seu cofre está
+    // vazio" por um quadro a quem tem senhas guardadas.
     val state: StateFlow<HomeState> =
-        combine(vault.state, snapshotFlow { query.text.toString() }) { vaultState, text ->
-            build((vaultState as? VaultState.Unlocked)?.entries.orEmpty(), text.trim())
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
+        combine(vault.state, snapshotFlow { query.text.toString() }) { vaultState, text -> build(vaultState.entries(), text.trim()) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), build(vault.state.value.entries(), ""))
+
+    private fun VaultState.entries(): List<VaultEntry> = (this as? VaultState.Unlocked)?.entries.orEmpty()
 
     private fun build(entries: List<VaultEntry>, text: String): HomeState {
         val now = clock.millis()
@@ -97,12 +115,7 @@ class HomeViewModel(vault: VaultRepository, private val clock: Clock) : ViewMode
         val visible = if (needle.isEmpty()) {
             all
         } else {
-            all.filter { item ->
-                listOf(item.entry.title, item.entry.username, item.entry.url).any {
-                    needle in
-                        it.searchable()
-                }
-            }
+            all.filter { item -> listOf(item.entry.title, item.entry.username, item.entry.url).any { needle in it.searchable() } }
         }
         val byTitle = compareBy<HomeItem, String>(TITLE_ORDER) { it.entry.title }
         val (urgent, calm) = visible.partition { it.expiry is Expiry.Expired || it.expiry is Expiry.Soon }
@@ -120,80 +133,69 @@ class HomeViewModel(vault: VaultRepository, private val clock: Clock) : ViewMode
         val COMBINING_MARKS = Regex("\\p{Mn}+")
 
         /** Ordem alfabética do português: ignora maiúsculas e acentos ("água" perto de "agenda"). */
-        val TITLE_ORDER: Collator = Collator.getInstance(Locale.forLanguageTag("pt-BR")).apply {
-            strength =
-                Collator.PRIMARY
-        }
+        val TITLE_ORDER: Collator = Collator.getInstance(Locale.forLanguageTag("pt-BR")).apply { strength = Collator.PRIMARY }
 
         fun String.searchable(): String = COMBINING_MARKS.replace(Normalizer.normalize(this, Normalizer.Form.NFD), "").lowercase()
     }
 }
 
 @Composable
-fun HomeScreen(username: String, onOpen: (String) -> Unit, onCreate: () -> Unit) {
+fun HomeScreen(username: String, onOpen: (String) -> Unit, onCreate: () -> Unit, onOpenBackup: () -> Unit) {
     val container = LocalAppContainer.current
     val viewModel = viewModel { HomeViewModel(container.vault, container.clock) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val backup by container.backup.status.collectAsStateWithLifecycle()
     val copy = rememberSecretCopier()
     val passwordLabel = stringResource(R.string.label_password)
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        floatingActionButton = {
-            if (state.total > 0) {
-                GradientButton(
-                    text = stringResource(R.string.home_new),
-                    onClick = onCreate,
-                    icon = Icons.Rounded.Add,
-                    modifier = Modifier.shadow(
-                        14.dp,
-                        MaterialTheme.shapes.large,
-                        spotColor = LocalSigiloColors.current.action.first()
-                    )
-                )
-            }
-        }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = 8.dp,
-                bottom =
-                    padding.calculateBottomPadding() + 96.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            item(key = "cabecalho") {
-                Header(username, state, viewModel.query, onLock = container.autoLocker::lockNow)
-            }
-            when {
-                state.total == 0 -> item(key = "vazio") { EmptyVault(onCreate, Modifier.fillParentMaxHeight(0.7f)) }
-
-                state.needAttention.isEmpty() && state.others.isEmpty() -> item(key = "nada") {
-                    Text(
-                        text = stringResource(R.string.home_no_results, state.query),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(top = 48.dp)
-                    )
+    Box(Modifier.fillMaxSize()) {
+        FloatingScaffold(onBack = null) { padding ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = ScreenPadding,
+                    end = ScreenPadding,
+                    top = padding.calculateTopPadding(),
+                    bottom = padding.calculateBottomPadding()
+                ),
+                verticalArrangement = Arrangement.spacedBy(SegmentGap)
+            ) {
+                item(key = "cabecalho") {
+                    Header(username, state, backup, viewModel.query, onLock = container.autoLocker::lockNow, onOpenBackup = onOpenBackup)
                 }
+                when {
+                    state.total == 0 -> item(key = "vazio") { EmptyVault(onCreate, Modifier.fillParentMaxHeight(0.72f)) }
 
-                else -> {
-                    if (state.needAttention.isNotEmpty()) {
-                        item(key = "titulo-atencao") { SectionTitle(stringResource(R.string.home_section_attention)) }
-                        items(state.needAttention, key = { it.entry.id }) { item ->
-                            EntryRow(item, Modifier.animateItem(), onOpen) { copy(passwordLabel, item.entry.password) }
-                        }
+                    state.needAttention.isEmpty() && state.others.isEmpty() -> item(key = "nada") {
+                        Text(
+                            text = stringResource(R.string.home_no_results, state.query),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(top = 48.dp)
+                        )
                     }
-                    if (state.others.isNotEmpty()) {
+
+                    else -> {
                         if (state.needAttention.isNotEmpty()) {
-                            item(key = "titulo-outras") { SectionTitle(stringResource(R.string.home_section_others)) }
+                            item(key = "titulo-atencao") { SectionLabel(stringResource(R.string.home_section_attention)) }
+                            itemsIndexed(state.needAttention, key = { _, item -> item.entry.id }) { index, item ->
+                                EntryRow(item, SegmentPosition.of(index, state.needAttention.size), Modifier.animateItem(), onOpen) {
+                                    copy(passwordLabel, item.entry.password)
+                                }
+                            }
                         }
-                        items(state.others, key = { it.entry.id }) { item ->
-                            EntryRow(item, Modifier.animateItem(), onOpen) { copy(passwordLabel, item.entry.password) }
+                        if (state.others.isNotEmpty()) {
+                            if (state.needAttention.isNotEmpty()) {
+                                item(key = "titulo-outras") { SectionLabel(stringResource(R.string.home_section_others)) }
+                            } else {
+                                item(key = "respiro") { Spacer(Modifier.height(10.dp)) }
+                            }
+                            itemsIndexed(state.others, key = { _, item -> item.entry.id }) { index, item ->
+                                EntryRow(item, SegmentPosition.of(index, state.others.size), Modifier.animateItem(), onOpen) {
+                                    copy(passwordLabel, item.entry.password)
+                                }
+                            }
                         }
                     }
                 }
@@ -203,102 +205,144 @@ fun HomeScreen(username: String, onOpen: (String) -> Unit, onCreate: () -> Unit)
 }
 
 @Composable
-private fun Header(username: String, state: HomeState, query: TextFieldState, onLock: () -> Unit) {
-    Column(Modifier.statusBarsPadding().padding(top = 12.dp)) {
+private fun Header(
+    username: String,
+    state: HomeState,
+    backup: BackupStatus,
+    query: TextFieldState,
+    onLock: () -> Unit,
+    onOpenBackup: () -> Unit
+) {
+    Column(Modifier.padding(top = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                if (username.isNotBlank()) {
-                    Text(
-                        text = stringResource(R.string.unlock_greeting, username),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineLarge)
-            }
-            FilledTonalIconButton(onClick = onLock) {
-                Icon(Icons.Rounded.Lock, contentDescription = stringResource(R.string.action_lock))
-            }
+            ScreenTitle(
+                title = stringResource(R.string.home_title),
+                eyebrow = if (username.isNotBlank()) stringResource(R.string.unlock_greeting, username) else null,
+                modifier = Modifier.weight(1f)
+            )
+            GlassIconButton(Icons.Rounded.Lock, stringResource(R.string.action_lock), onLock)
         }
         if (state.total > 0) {
-            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val colors = LocalSigiloColors.current
-                Stat(
-                    state.total,
-                    pluralStringResource(R.plurals.home_stat_total, state.total),
-                    MaterialTheme.colorScheme.primary,
-                    Modifier.weight(1f)
-                )
-                Stat(state.expiringSoon, stringResource(R.string.home_stat_soon), colors.warning, Modifier.weight(1f))
-                Stat(
-                    state.expired,
-                    pluralStringResource(R.plurals.home_stat_expired, state.expired),
-                    colors.danger,
-                    Modifier.weight(1f)
-                )
-            }
-            OutlinedTextField(
-                state = query,
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 6.dp),
-                placeholder = { Text(stringResource(R.string.home_search)) },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                trailingIcon = if (query.text.isNotEmpty()) {
-                    {
-                        IconButton(onClick = { query.clearText() }) {
-                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear))
-                        }
-                    }
-                } else {
-                    null
-                },
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                shape = CircleShape
-            )
+            Summary(state, Modifier.padding(top = 20.dp))
+            BackupReminder(backup, onOpenBackup, Modifier.padding(top = 12.dp))
+            SearchField(query, Modifier.padding(top = 12.dp, bottom = 4.dp))
         }
     }
 }
 
-/** Número grande com legenda; fica apagado quando o número é zero, para não gritar à toa. */
+/**
+ * Lembrete de backup. O Android não avisa nenhum app antes de uma formatação, então a proteção é o
+ * backup estar em dia, e o app dizer com clareza quando não está. Some quando não há o que avisar.
+ */
 @Composable
-private fun Stat(value: Int, label: String, accent: Color, modifier: Modifier = Modifier) {
-    SigiloCard(modifier) {
-        Text(
-            text = value.toString(),
-            style = MaterialTheme.typography.headlineSmall,
-            color = if (value > 0) accent else MaterialTheme.colorScheme.onSurfaceVariant
+private fun BackupReminder(backup: BackupStatus, onOpenBackup: () -> Unit, modifier: Modifier = Modifier) {
+    val lastBackupAt = backup.lastBackupAt
+    when {
+        backup.autoFailed -> Callout(
+            Icons.Rounded.CloudOff,
+            stringResource(R.string.home_backup_failing),
+            CalloutTone.DANGER,
+            modifier,
+            onOpenBackup
         )
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
+
+        lastBackupAt == null -> Callout(
+            Icons.Rounded.Warning,
+            stringResource(R.string.home_backup_never),
+            CalloutTone.WARNING,
+            modifier,
+            onOpenBackup
+        )
+
+        // Com o automático ligado, a alteração pendente já está a caminho: não é caso de aviso.
+        backup.pendingChanges && backup.autoDestination == null -> Callout(
+            Icons.Rounded.Warning,
+            stringResource(R.string.home_backup_stale, formatDate(lastBackupAt)),
+            CalloutTone.NEUTRAL,
+            modifier,
+            onOpenBackup
         )
     }
 }
 
+/** Resumo do cofre numa faixa só: quantas senhas há e quantas pedem atenção. */
 @Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 10.dp, start = 4.dp)
+private fun Summary(state: HomeState, modifier: Modifier = Modifier) {
+    val colors = LocalSigiloColors.current
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = scheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, scheme.outlineVariant)
+    ) {
+        Row(Modifier.height(IntrinsicSize.Min).padding(vertical = 16.dp)) {
+            Stat(state.total, pluralStringResource(R.plurals.home_stat_total, state.total), scheme.onSurface, Modifier.weight(1f))
+            StatDivider()
+            Stat(state.expiringSoon, stringResource(R.string.home_stat_soon), colors.warning, Modifier.weight(1f))
+            StatDivider()
+            Stat(state.expired, pluralStringResource(R.plurals.home_stat_expired, state.expired), scheme.error, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun StatDivider() {
+    Surface(Modifier.fillMaxHeight().width(1.dp), color = MaterialTheme.colorScheme.outlineVariant) {}
+}
+
+/** Número em destaque com legenda; fica apagado quando é zero, para a cor só aparecer quando há o que avisar. */
+@Composable
+private fun Stat(value: Int, label: String, accent: Color, modifier: Modifier = Modifier) {
+    Column(modifier.padding(horizontal = 18.dp)) {
+        Text(
+            text = value.toString(),
+            style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = TABULAR_FIGURES),
+            color = if (value > 0) accent else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
+}
+
+@Composable
+private fun SearchField(query: TextFieldState, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    OutlinedTextField(
+        state = query,
+        modifier = modifier.fillMaxWidth(),
+        placeholder = { Text(stringResource(R.string.home_search)) },
+        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+        trailingIcon = if (query.text.isNotEmpty()) {
+            {
+                IconButton(onClick = { query.clearText() }) {
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear))
+                }
+            }
+        } else {
+            null
+        },
+        lineLimits = TextFieldLineLimits.SingleLine,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        shape = CircleShape,
+        colors = OutlinedTextFieldDefaults.colors(
+            unfocusedContainerColor = scheme.surfaceContainerLow,
+            focusedContainerColor = scheme.surfaceContainerLow,
+            unfocusedBorderColor = scheme.outline,
+            unfocusedPlaceholderColor = scheme.onSurfaceVariant,
+            focusedPlaceholderColor = scheme.onSurfaceVariant,
+            unfocusedLeadingIconColor = scheme.onSurfaceVariant,
+            unfocusedTrailingIconColor = scheme.onSurfaceVariant
+        )
     )
 }
 
 @Composable
-private fun EntryRow(item: HomeItem, modifier: Modifier, onOpen: (String) -> Unit, onCopy: () -> Unit) {
-    SigiloCard(modifier = modifier, onClick = { onOpen(item.entry.id) }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            EntryAvatar(item.entry.title)
+private fun EntryRow(item: HomeItem, position: SegmentPosition, modifier: Modifier, onOpen: (String) -> Unit, onCopy: () -> Unit) {
+    Segment(position = position, modifier = modifier, onClick = { onOpen(item.entry.id) }) {
+        Row(Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            EntrySigil(item.entry.title)
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text(
-                    item.entry.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Text(item.entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val subtitle = item.entry.username.ifBlank { item.entry.url }
                 if (subtitle.isNotBlank()) {
                     Text(
@@ -311,12 +355,7 @@ private fun EntryRow(item: HomeItem, modifier: Modifier, onOpen: (String) -> Uni
                 }
                 if (item.expiry !is Expiry.None) ExpiryBadge(item.expiry, Modifier.padding(top = 8.dp))
             }
-            IconButton(onClick = onCopy) {
-                Icon(
-                    Icons.Rounded.ContentCopy,
-                    contentDescription = stringResource(R.string.action_copy_password_of, item.entry.title)
-                )
-            }
+            CopyButton(stringResource(R.string.action_copy_password_of, item.entry.title), onCopy)
         }
     }
 }
@@ -325,8 +364,12 @@ private fun EntryRow(item: HomeItem, modifier: Modifier, onOpen: (String) -> Uni
 private fun EmptyVault(onCreate: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            SigiloMark(size = 104.dp)
-            Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleLarge)
+            SealMark(size = 156.dp)
+            Text(
+                stringResource(R.string.home_empty_title),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(top = 12.dp)
+            )
             Text(
                 text = stringResource(R.string.home_empty_text),
                 style = MaterialTheme.typography.bodyMedium,
@@ -335,7 +378,7 @@ private fun EmptyVault(onCreate: () -> Unit, modifier: Modifier = Modifier) {
                 modifier = Modifier.padding(top = 8.dp, start = 24.dp, end = 24.dp)
             )
             Spacer(Modifier.height(24.dp))
-            GradientButton(stringResource(R.string.home_empty_action), onClick = onCreate, icon = Icons.Rounded.Add)
+            PrimaryButton(stringResource(R.string.home_empty_action), onClick = onCreate, icon = Icons.Rounded.Add)
         }
     }
 }

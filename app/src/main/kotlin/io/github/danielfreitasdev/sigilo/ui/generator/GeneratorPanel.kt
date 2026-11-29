@@ -1,6 +1,8 @@
 package io.github.danielfreitasdev.sigilo.ui.generator
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -13,8 +15,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -22,18 +24,17 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -48,9 +49,15 @@ import io.github.danielfreitasdev.sigilo.R
 import io.github.danielfreitasdev.sigilo.core.generator.Difficulty
 import io.github.danielfreitasdev.sigilo.core.generator.RandomPasswordSpec
 import io.github.danielfreitasdev.sigilo.ui.components.PasswordText
-import io.github.danielfreitasdev.sigilo.ui.components.SigiloCard
+import io.github.danielfreitasdev.sigilo.ui.components.Segment
+import io.github.danielfreitasdev.sigilo.ui.components.SegmentGap
+import io.github.danielfreitasdev.sigilo.ui.components.SegmentPosition
+import io.github.danielfreitasdev.sigilo.ui.components.SegmentedControl
+import io.github.danielfreitasdev.sigilo.ui.components.SigiloField
 import io.github.danielfreitasdev.sigilo.ui.components.StrengthMeter
+import io.github.danielfreitasdev.sigilo.ui.theme.TABULAR_FIGURES
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** O que acontece ao tocar numa sugestão: usá-la no campo de senha ou só copiá-la. */
 enum class SuggestionAction { USE, COPY }
@@ -60,64 +67,37 @@ enum class SuggestionAction { USE, COPY }
 fun GeneratorPanel(controller: GeneratorController, action: SuggestionAction, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
     val haptics = LocalHapticFeedback.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            GeneratorMode.entries.forEachIndexed { index, mode ->
-                SegmentedButton(
-                    selected = controller.mode == mode,
-                    onClick = { controller.selectMode(mode) },
-                    shape = SegmentedButtonDefaults.itemShape(index, GeneratorMode.entries.size)
-                ) {
-                    Text(
-                        stringResource(
-                            if (mode ==
-                                GeneratorMode.RANDOM
-                            ) {
-                                R.string.generator_mode_random
-                            } else {
-                                R.string.generator_mode_word
-                            }
-                        )
-                    )
-                }
-            }
-        }
+        SegmentedControl(
+            options = listOf(stringResource(R.string.generator_mode_random), stringResource(R.string.generator_mode_word)),
+            selected = controller.mode.ordinal,
+            onSelect = { controller.selectMode(GeneratorMode.entries[it]) }
+        )
 
         if (controller.mode == GeneratorMode.WORD) {
-            OutlinedTextField(
+            SigiloField(
                 state = controller.word,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.generator_word_label)) },
-                placeholder = { Text(stringResource(R.string.generator_word_placeholder)) },
-                supportingText = { Text(stringResource(R.string.generator_word_hint)) },
-                lineLimits = TextFieldLineLimits.SingleLine,
+                label = stringResource(R.string.generator_word_label),
+                placeholder = stringResource(R.string.generator_word_placeholder),
+                supportingText = stringResource(R.string.generator_word_hint),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Words,
                     autoCorrectEnabled = false,
                     imeAction = ImeAction.Done
-                ),
-                shape = MaterialTheme.shapes.medium
+                )
             )
         }
 
-        Text(stringResource(R.string.generator_difficulty), style = MaterialTheme.typography.labelLarge)
-        val difficultyLabels = stringArrayResource(R.array.difficulty_labels)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            Difficulty.entries.forEachIndexed { index, difficulty ->
-                SegmentedButton(
-                    selected = controller.difficulty == difficulty,
-                    onClick = { controller.selectDifficulty(difficulty) },
-                    shape = SegmentedButtonDefaults.itemShape(index, Difficulty.entries.size),
-                    icon = {}
-                ) {
-                    Text(difficultyLabels[index], maxLines = 1)
-                }
-            }
-        }
+        ControlLabel(stringResource(R.string.generator_difficulty))
+        SegmentedControl(
+            options = stringArrayResource(R.array.difficulty_labels).toList(),
+            selected = controller.difficulty.ordinal,
+            onSelect = { controller.selectDifficulty(Difficulty.entries[it]) }
+        )
 
         if (controller.mode == GeneratorMode.RANDOM) {
             val spec = controller.randomSpec
             val lengthLabel = stringResource(R.string.generator_length, spec.length)
-            Text(lengthLabel, style = MaterialTheme.typography.labelLarge)
+            ControlLabel(lengthLabel)
             val slider = rememberSliderState(
                 value = spec.length.toFloat(),
                 trackRange = RandomPasswordSpec.MIN_LENGTH.toFloat()..RandomPasswordSpec.MAX_LENGTH.toFloat()
@@ -146,20 +126,35 @@ fun GeneratorPanel(controller: GeneratorController, action: SuggestionAction, on
             }
         }
 
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.generator_suggestions),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f)
             )
+            // A seta dá uma volta a cada nova leva: o gesto confirma que as sugestões mudaram.
+            val turn = remember { Animatable(0f) }
+            val scope = rememberCoroutineScope()
             TextButton(
                 onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     controller.regenerate()
+                    scope.launch { turn.animateTo(turn.targetValue + 360f, spring(dampingRatio = 0.7f, stiffness = 180f)) }
                 }
             ) {
-                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.generator_regenerate), modifier = Modifier.padding(start = 6.dp))
+                Icon(
+                    Icons.Rounded.Refresh,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp).graphicsLayer {
+                        rotationZ =
+                            turn.value
+                    }
+                )
+                Text(
+                    stringResource(R.string.generator_regenerate),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(start = 6.dp)
+                )
             }
         }
 
@@ -170,7 +165,7 @@ fun GeneratorPanel(controller: GeneratorController, action: SuggestionAction, on
             transitionSpec = { (fadeIn() + slideInVertically { it / 8 }) togetherWith fadeOut() },
             label = "sugestões"
         ) { (_, suggestions) ->
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
                 if (suggestions.isEmpty()) {
                     Text(
                         text = stringResource(R.string.generator_empty_word),
@@ -178,19 +173,12 @@ fun GeneratorPanel(controller: GeneratorController, action: SuggestionAction, on
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                for (suggestion in suggestions) {
-                    SuggestionCard(
+                suggestions.forEachIndexed { index, suggestion ->
+                    SuggestionRow(
                         suggestion = suggestion,
+                        position = SegmentPosition.of(index, suggestions.size),
                         icon = if (action == SuggestionAction.USE) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                        actionLabel = stringResource(
-                            if (action ==
-                                SuggestionAction.USE
-                            ) {
-                                R.string.generator_use
-                            } else {
-                                R.string.action_copy
-                            }
-                        ),
+                        actionLabel = stringResource(if (action == SuggestionAction.USE) R.string.generator_use else R.string.action_copy),
                         onClick = { onPick(suggestion.password) }
                     )
                 }
@@ -200,11 +188,22 @@ fun GeneratorPanel(controller: GeneratorController, action: SuggestionAction, on
 }
 
 @Composable
+private fun ControlLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TABULAR_FIGURES),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+    )
+}
+
+@Composable
 private fun OptionChip(label: Int, selected: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
         onClick = onClick,
         label = { Text(stringResource(label)) },
+        shape = CircleShape,
         leadingIcon = if (selected) {
             { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
         } else {
@@ -214,17 +213,19 @@ private fun OptionChip(label: Int, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SuggestionCard(suggestion: Suggestion, icon: ImageVector, actionLabel: String, onClick: () -> Unit) {
-    SigiloCard(onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PasswordText(suggestion.password, revealed = true, modifier = Modifier.weight(1f))
-            Icon(
-                icon,
-                contentDescription = actionLabel,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 12.dp).size(22.dp)
-            )
+private fun SuggestionRow(suggestion: Suggestion, position: SegmentPosition, icon: ImageVector, actionLabel: String, onClick: () -> Unit) {
+    Segment(position = position, onClick = onClick) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PasswordText(suggestion.password, revealed = true, modifier = Modifier.weight(1f))
+                Icon(
+                    icon,
+                    contentDescription = actionLabel,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 12.dp).size(22.dp)
+                )
+            }
+            StrengthMeter(suggestion.strength, modifier = Modifier.padding(top = 10.dp), showWarning = false)
         }
-        StrengthMeter(suggestion.strength, modifier = Modifier.padding(top = 12.dp), showWarning = false)
     }
 }

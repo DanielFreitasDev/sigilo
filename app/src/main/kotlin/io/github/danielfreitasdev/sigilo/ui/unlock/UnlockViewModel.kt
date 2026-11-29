@@ -27,6 +27,9 @@ sealed interface UnlockError {
     data class WrongPassword(val attemptsLeft: Int) : UnlockError
     data object Damaged : UnlockError
 
+    /** O cofre foi gravado por uma versão mais nova do app; nada foi alterado. */
+    data object NewerVersion : UnlockError
+
     /** O arquivo do cofre não pôde ser lido ou regravado agora (ex.: armazenamento cheio). */
     data object Storage : UnlockError
     data object BiometricInvalidated : UnlockError
@@ -52,10 +55,20 @@ class UnlockViewModel(
     var rejections by mutableIntStateOf(0)
         private set
 
+    /** As preferências já foram lidas: só então a tela sabe se chama a biometria ou o teclado. */
+    var settingsLoaded by mutableStateOf(false)
+        private set
+
+    /** Há um pedido de biometria aberto. Um segundo pedido por cima cancelaria o primeiro. */
+    private var prompting = false
+
     init {
         viewModelScope.launch {
             settings.restartBlockAfterReboot(clock.elapsedMillis(), clock.bootCount())
-            settings.settings.collect { settingsState = it }
+            settings.settings.collect {
+                settingsState = it
+                settingsLoaded = true
+            }
         }
     }
 
@@ -83,11 +96,15 @@ class UnlockViewModel(
                         rejections++
                     }
 
-                    // TODO(1.1.0): NewerVersion merece mensagem própria ("atualize o app").
-                    UnlockResult.Damaged, UnlockResult.KeyRejected, UnlockResult.NewerVersion -> {
+                    UnlockResult.Damaged, UnlockResult.KeyRejected -> {
                         // Não foi um palpite errado: o arquivo é que não abre. Não conta como tentativa.
                         settings.resetFailedUnlocks()
                         error = UnlockError.Damaged
+                    }
+
+                    UnlockResult.NewerVersion -> {
+                        settings.resetFailedUnlocks()
+                        error = UnlockError.NewerVersion
                     }
                 }
             } catch (_: IOException) {
@@ -103,9 +120,15 @@ class UnlockViewModel(
     }
 
     fun unlockWithBiometrics(activity: Activity) {
-        if (busy) return
+        if (busy || prompting) return
+        prompting = true
         viewModelScope.launch {
-            when (val result = biometrics.unlock(activity)) {
+            val result = try {
+                biometrics.unlock(activity)
+            } finally {
+                prompting = false
+            }
+            when (result) {
                 is BiometricUnlockResult.Unlocked -> try {
                     when (val unlocked = vault.unlockWithKey(result.vaultKey)) {
                         is UnlockResult.Success -> {
@@ -120,9 +143,9 @@ class UnlockViewModel(
                             error = UnlockError.BiometricInvalidated
                         }
 
-                        // TODO(1.1.0): NewerVersion merece mensagem própria ("atualize o app").
-                        UnlockResult.Damaged, UnlockResult.WrongPassword, UnlockResult.NewerVersion ->
-                            error = UnlockError.Damaged
+                        UnlockResult.Damaged, UnlockResult.WrongPassword -> error = UnlockError.Damaged
+
+                        UnlockResult.NewerVersion -> error = UnlockError.NewerVersion
                     }
                 } catch (_: IOException) {
                     error = UnlockError.Storage

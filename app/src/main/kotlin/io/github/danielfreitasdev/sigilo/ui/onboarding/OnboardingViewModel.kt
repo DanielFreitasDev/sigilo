@@ -28,7 +28,7 @@ import kotlinx.coroutines.withContext
 
 enum class OnboardingStep { WELCOME, CREATE, RESTORE }
 
-enum class OnboardingError { WRONG_BACKUP_PASSWORD, INVALID_BACKUP, UNREADABLE_FILE, STORAGE }
+enum class OnboardingError { WRONG_BACKUP_PASSWORD, INVALID_BACKUP, NEWER_BACKUP, UNREADABLE_FILE, STORAGE }
 
 class OnboardingViewModel(
     private val vault: VaultRepository,
@@ -148,8 +148,9 @@ class OnboardingViewModel(
 
                     RestoreResult.WrongPassword -> error = OnboardingError.WRONG_BACKUP_PASSWORD
 
-                    // TODO(1.1.0): NewerVersion merece mensagem própria ("atualize o app").
-                    RestoreResult.InvalidFile, RestoreResult.NewerVersion -> error = OnboardingError.INVALID_BACKUP
+                    RestoreResult.InvalidFile -> error = OnboardingError.INVALID_BACKUP
+
+                    RestoreResult.NewerVersion -> error = OnboardingError.NEWER_BACKUP
                 }
             } catch (_: IOException) {
                 error = OnboardingError.STORAGE

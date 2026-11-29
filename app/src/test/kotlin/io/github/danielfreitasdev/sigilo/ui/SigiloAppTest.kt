@@ -157,13 +157,13 @@ class SigiloAppTest {
         rule.onNodeWithText("Usuário ou login").performTextInput("maria.silva")
         rule.onNodeWithText("Senha").performTextInput("Primeira#Senha-1")
         rule.onNodeWithText("60 dias").performScrollTo().performClick()
-        rule.onNodeWithText("Salvar").performScrollTo().performClick()
+        rule.onNodeWithText("Salvar").performClick()
         waitFor("Vence em 60 dias")
 
         rule.onNodeWithText("Trocar senha").performScrollTo().performClick()
         waitFor("Salvar e copiar")
         rule.onNodeWithText("Nova senha").performTextInput("Segunda#Senha-2")
-        rule.onNodeWithText("Salvar e copiar").performScrollTo().performClick()
+        rule.onNodeWithText("Salvar e copiar").performClick()
         waitFor("Histórico (1 senha anterior)")
 
         // A senha nova só vai para a área de transferência depois de salva.
@@ -191,7 +191,7 @@ class SigiloAppTest {
 
         rule.onNodeWithText("Nova senha").performTextInput("Primeira#1")
         waitFor("Você já usou essa senha neste item", substring = true)
-        rule.onNodeWithText("Salvar e copiar").performScrollTo().performClick()
+        rule.onNodeWithText("Salvar e copiar").performClick()
         waitFor("Senha já usada")
         rule.onNodeWithText("Cancelar").performClick()
 

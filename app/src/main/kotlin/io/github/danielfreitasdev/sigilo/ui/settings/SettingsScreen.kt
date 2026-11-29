@@ -1,41 +1,36 @@
 package io.github.danielfreitasdev.sigilo.ui.settings
 
+import android.content.Intent
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Screenshot
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -60,14 +56,27 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.danielfreitasdev.sigilo.BuildConfig
 import io.github.danielfreitasdev.sigilo.R
 import io.github.danielfreitasdev.sigilo.data.AppSettings
+import io.github.danielfreitasdev.sigilo.data.BackupStatus
 import io.github.danielfreitasdev.sigilo.data.ThemeMode
 import io.github.danielfreitasdev.sigilo.security.BiometricAvailability
 import io.github.danielfreitasdev.sigilo.security.BiometricEnrollResult
 import io.github.danielfreitasdev.sigilo.ui.LocalAppContainer
-import io.github.danielfreitasdev.sigilo.ui.LocalBackupPicker
+import io.github.danielfreitasdev.sigilo.ui.LocalBackupPickers
 import io.github.danielfreitasdev.sigilo.ui.LocalSnackbar
-import io.github.danielfreitasdev.sigilo.ui.components.SigiloCard
-import io.github.danielfreitasdev.sigilo.ui.components.TintedIcon
+import io.github.danielfreitasdev.sigilo.ui.components.FloatingScaffold
+import io.github.danielfreitasdev.sigilo.ui.components.IconBadge
+import io.github.danielfreitasdev.sigilo.ui.components.ScreenPadding
+import io.github.danielfreitasdev.sigilo.ui.components.ScreenTitle
+import io.github.danielfreitasdev.sigilo.ui.components.SectionLabel
+import io.github.danielfreitasdev.sigilo.ui.components.Segment
+import io.github.danielfreitasdev.sigilo.ui.components.SegmentGroup
+import io.github.danielfreitasdev.sigilo.ui.components.SegmentPosition
+import io.github.danielfreitasdev.sigilo.ui.components.SegmentedControl
+import io.github.danielfreitasdev.sigilo.ui.components.SigiloField
+import io.github.danielfreitasdev.sigilo.ui.components.TonalButton
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
 private enum class Choice { AUTO_LOCK, CLIPBOARD, USERNAME, ABOUT }
@@ -76,6 +85,7 @@ private enum class Choice { AUTO_LOCK, CLIPBOARD, USERNAME, ABOUT }
 fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
     val container = LocalAppContainer.current
     val snackbar = LocalSnackbar.current
+    val resources = LocalResources.current
     val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
     val settings by container.settings.settings.collectAsStateWithLifecycle(AppSettings())
@@ -87,126 +97,136 @@ fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
         onPauseOrDispose { }
     }
 
-    val pickBackupDestination = LocalBackupPicker.current
+    val backup by container.backup.status.collectAsStateWithLifecycle()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(top = 20.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(
-            stringResource(R.string.settings_title),
-            style = MaterialTheme.typography.headlineLarge,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
+    FloatingScaffold(onBack = null) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(padding)
+                .padding(horizontal = ScreenPadding)
+        ) {
+            ScreenTitle(stringResource(R.string.settings_title), Modifier.padding(top = 8.dp, bottom = 6.dp))
 
-        Section(R.string.settings_section_appearance)
-        SigiloCard {
-            Text(
-                stringResource(R.string.settings_theme),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(bottom = 10.dp)
-            )
-            val labels = stringArrayResource(R.array.theme_labels)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                ThemeMode.entries.forEachIndexed { index, mode ->
-                    SegmentedButton(
-                        selected = settings.themeMode == mode,
-                        onClick = { scope.launch { container.settings.setThemeMode(mode) } },
-                        shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size)
-                    ) { Text(labels[index]) }
+            SectionLabel(stringResource(R.string.settings_section_appearance))
+            Segment(SegmentPosition.ONLY) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        stringResource(R.string.settings_theme),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
+                    SegmentedControl(
+                        options = stringArrayResource(R.array.theme_labels).toList(),
+                        selected = settings.themeMode.ordinal,
+                        onSelect = { index -> scope.launch { container.settings.setThemeMode(ThemeMode.entries[index]) } }
+                    )
                 }
             }
-        }
 
-        Section(R.string.settings_section_security)
-        SigiloCard {
-            SwitchRow(
-                icon = Icons.Rounded.Fingerprint,
-                title = stringResource(R.string.settings_biometric),
-                text = stringResource(
-                    when (biometricAvailability) {
-                        BiometricAvailability.AVAILABLE -> R.string.settings_biometric_text
-                        BiometricAvailability.NOT_ENROLLED -> R.string.settings_biometric_not_enrolled
-                        BiometricAvailability.UNSUPPORTED -> R.string.settings_biometric_unsupported
-                    }
-                ),
-                checked = settings.biometricEnabled,
-                enabled = biometricAvailability == BiometricAvailability.AVAILABLE && activity != null,
-                onChange = { enable ->
-                    scope.launch {
-                        if (!enable) {
-                            container.biometrics.disable()
-                        } else if (activity != null) {
-                            val key = container.vault.copyOfVaultKey() ?: return@launch
-                            val result = try {
-                                container.biometrics.enroll(activity, key)
-                            } finally {
-                                key.fill(0)
+            SectionLabel(stringResource(R.string.settings_section_security))
+            SegmentGroup(
+                Modifier,
+                { position ->
+                    SwitchRow(
+                        position = position,
+                        icon = Icons.Rounded.Fingerprint,
+                        title = stringResource(R.string.settings_biometric),
+                        text = stringResource(
+                            when (biometricAvailability) {
+                                BiometricAvailability.AVAILABLE -> R.string.settings_biometric_text
+                                BiometricAvailability.NOT_ENROLLED -> R.string.settings_biometric_not_enrolled
+                                BiometricAvailability.UNSUPPORTED -> R.string.settings_biometric_unsupported
                             }
-                            if (result is BiometricEnrollResult.Failed) snackbar.showSnackbar(result.message)
+                        ),
+                        checked = settings.biometricEnabled,
+                        enabled = biometricAvailability == BiometricAvailability.AVAILABLE && activity != null,
+                        onChange = { enable ->
+                            scope.launch {
+                                if (!enable) {
+                                    container.biometrics.disable()
+                                } else if (activity != null) {
+                                    val key = container.vault.copyOfVaultKey() ?: return@launch
+                                    val result = try {
+                                        container.biometrics.enroll(activity, key)
+                                    } finally {
+                                        key.fill(0)
+                                    }
+                                    if (result is BiometricEnrollResult.Failed) snackbar.showSnackbar(result.message)
+                                }
+                            }
                         }
+                    )
+                },
+                { position ->
+                    NavigationRow(
+                        position,
+                        Icons.Rounded.Timer,
+                        stringResource(R.string.settings_auto_lock),
+                        autoLockLabel(settings.autoLockSeconds)
+                    ) {
+                        dialog = Choice.AUTO_LOCK
                     }
+                },
+                { position ->
+                    NavigationRow(
+                        position = position,
+                        icon = Icons.Rounded.ContentPaste,
+                        title = stringResource(R.string.settings_clipboard),
+                        text = pluralStringResource(R.plurals.seconds, settings.clipboardClearSeconds, settings.clipboardClearSeconds)
+                    ) { dialog = Choice.CLIPBOARD }
+                },
+                { position ->
+                    SwitchRow(
+                        position = position,
+                        icon = Icons.Rounded.Screenshot,
+                        title = stringResource(R.string.settings_screenshots),
+                        text = stringResource(R.string.settings_screenshots_text),
+                        checked = settings.blockScreenshots,
+                        onChange = { scope.launch { container.settings.setBlockScreenshots(it) } }
+                    )
+                },
+                { position ->
+                    NavigationRow(
+                        position,
+                        Icons.Rounded.Key,
+                        stringResource(R.string.settings_master_password),
+                        stringResource(R.string.settings_master_password_text),
+                        onChangeMasterPassword
+                    )
                 }
             )
-            RowDivider()
-            NavigationRow(Icons.Rounded.Timer, stringResource(R.string.settings_auto_lock), autoLockLabel(settings.autoLockSeconds)) {
-                dialog =
-                    Choice.AUTO_LOCK
-            }
-            RowDivider()
-            NavigationRow(
-                icon = Icons.Rounded.ContentPaste,
-                title = stringResource(R.string.settings_clipboard),
-                text = pluralStringResource(R.plurals.seconds, settings.clipboardClearSeconds, settings.clipboardClearSeconds)
-            ) { dialog = Choice.CLIPBOARD }
-            RowDivider()
-            SwitchRow(
-                icon = Icons.Rounded.Screenshot,
-                title = stringResource(R.string.settings_screenshots),
-                text = stringResource(R.string.settings_screenshots_text),
-                checked = settings.blockScreenshots,
-                onChange = { scope.launch { container.settings.setBlockScreenshots(it) } }
-            )
-            RowDivider()
-            NavigationRow(
-                Icons.Rounded.Key,
-                stringResource(R.string.settings_master_password),
-                stringResource(R.string.settings_master_password_text),
-                onChangeMasterPassword
-            )
-        }
 
-        Section(R.string.settings_section_backup)
-        SigiloCard {
-            NavigationRow(Icons.Rounded.Save, stringResource(R.string.settings_backup), stringResource(R.string.settings_backup_text)) {
-                // O resultado do seletor vai direto ao BackupManager, que lê o cofre em disco na hora.
-                pickBackupDestination(container.backup.suggestedFileName())
-            }
-        }
+            SectionLabel(stringResource(R.string.settings_section_backup))
+            BackupSection(backup)
 
-        Section(R.string.settings_section_account)
-        SigiloCard {
-            NavigationRow(Icons.Rounded.Person, stringResource(R.string.field_username), settings.username) { dialog = Choice.USERNAME }
-            RowDivider()
-            NavigationRow(
-                Icons.Rounded.WifiOff,
-                stringResource(R.string.settings_offline),
-                stringResource(R.string.settings_offline_text),
-                onClick = null
+            SectionLabel(stringResource(R.string.settings_section_account))
+            SegmentGroup(
+                Modifier,
+                { position ->
+                    NavigationRow(position, Icons.Rounded.Person, stringResource(R.string.field_username), settings.username) {
+                        dialog = Choice.USERNAME
+                    }
+                },
+                { position ->
+                    NavigationRow(
+                        position,
+                        Icons.Rounded.WifiOff,
+                        stringResource(R.string.settings_offline),
+                        stringResource(R.string.settings_offline_text),
+                        onClick = null
+                    )
+                },
+                { position ->
+                    NavigationRow(
+                        position,
+                        Icons.Rounded.Info,
+                        stringResource(R.string.settings_about),
+                        stringResource(R.string.settings_version, BuildConfig.VERSION_NAME)
+                    ) { dialog = Choice.ABOUT }
+                }
             )
-            RowDivider()
-            NavigationRow(
-                Icons.Rounded.Info,
-                stringResource(R.string.settings_about),
-                stringResource(R.string.settings_version, BuildConfig.VERSION_NAME)
-            ) {
-                dialog = Choice.ABOUT
-            }
         }
     }
 
@@ -246,6 +266,92 @@ fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
     }
 }
 
+/**
+ * Backup e troca de aparelho. Três caminhos para o mesmo arquivo cifrado: mantê-lo em dia sozinho
+ * num lugar escolhido uma vez, salvar uma cópia agora, ou mandá-lo direto para outro aparelho.
+ */
+@Composable
+private fun BackupSection(backup: BackupStatus) {
+    val container = LocalAppContainer.current
+    val pickers = LocalBackupPickers.current
+    val activity = LocalActivity.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    val destination = backup.autoDestination
+
+    SegmentGroup(
+        Modifier,
+        { position ->
+            SwitchRow(
+                position = position,
+                icon = Icons.Rounded.CloudSync,
+                title = stringResource(R.string.settings_auto_backup),
+                text = when {
+                    destination == null -> stringResource(R.string.settings_auto_backup_off)
+                    backup.autoFailed -> stringResource(R.string.settings_auto_backup_failing, destination)
+                    backup.pendingChanges -> stringResource(R.string.settings_auto_backup_pending, destination)
+                    else -> stringResource(R.string.settings_auto_backup_ok, destination)
+                },
+                checked = destination != null,
+                enabled = backup.hasVault,
+                onChange = { enable ->
+                    if (enable) {
+                        pickers.chooseAutoDestination(resources.getString(R.string.backup_auto_file_name))
+                    } else {
+                        container.backup.disableAutoBackup()
+                    }
+                }
+            )
+        },
+        { position ->
+            val last = backup.lastBackupAt
+            NavigationRow(
+                position = position,
+                icon = Icons.Rounded.Save,
+                title = stringResource(R.string.settings_backup),
+                text = if (last ==
+                    null
+                ) {
+                    stringResource(R.string.settings_backup_never)
+                } else {
+                    stringResource(R.string.settings_backup_last, formatDay(last))
+                }
+            ) { pickers.saveCopy(container.backup.suggestedFileName()) }
+        },
+        { position ->
+            NavigationRow(
+                position = position,
+                icon = Icons.Rounded.Devices,
+                title = stringResource(R.string.settings_backup_share),
+                text = stringResource(R.string.settings_backup_share_text)
+            ) {
+                scope.launch {
+                    val send = container.backup.shareIntent() ?: return@launch
+                    activity?.startActivity(Intent.createChooser(send, resources.getString(R.string.settings_backup_share_title)))
+                }
+            }
+        }
+    )
+    if (backup.autoFailed) {
+        TonalButton(
+            text = stringResource(R.string.settings_auto_backup_retry),
+            onClick = container.backup::retryAutoBackup,
+            icon = Icons.Rounded.Refresh,
+            modifier = Modifier.padding(top = 10.dp)
+        )
+    }
+    Text(
+        text = stringResource(R.string.settings_backup_note),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 10.dp)
+    )
+}
+
+private val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+
+private fun formatDay(epochMillis: Long): String = DAY.format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
+
 @Composable
 private fun autoLockLabel(seconds: Int): String = when {
     seconds == 0 -> stringResource(R.string.settings_auto_lock_immediately)
@@ -254,31 +360,30 @@ private fun autoLockLabel(seconds: Int): String = when {
 }
 
 @Composable
-private fun Section(title: Int) {
-    Text(
-        text = stringResource(title),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 10.dp, start = 4.dp)
-    )
-}
-
-@Composable
-private fun RowDivider() {
-    HorizontalDivider(Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
-}
-
-@Composable
 private fun RowBody(icon: ImageVector, title: String, text: String, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        TintedIcon(icon, MaterialTheme.colorScheme.primary)
+        IconBadge(icon)
         Column(Modifier.padding(start = 14.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (text.isNotBlank()) {
-                Text(
-                    text,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+private val RowPadding = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+
+@Composable
+private fun NavigationRow(position: SegmentPosition, icon: ImageVector, title: String, text: String, onClick: (() -> Unit)?) {
+    Segment(position = position, onClick = onClick) {
+        Row(RowPadding.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            RowBody(icon, title, text, Modifier.weight(1f))
+            if (onClick != null) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -286,32 +391,8 @@ private fun RowBody(icon: ImageVector, title: String, text: String, modifier: Mo
 }
 
 @Composable
-private fun NavigationRow(icon: ImageVector, title: String, text: String, onClick: (() -> Unit)?) {
-    Row(
-        modifier = Modifier.fillMaxWidth().then(
-            if (onClick !=
-                null
-            ) {
-                Modifier.clickable(role = Role.Button, onClick = onClick)
-            } else {
-                Modifier
-            }
-        ),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RowBody(icon, title, text, Modifier.weight(1f))
-        if (onClick != null) {
-            Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
 private fun SwitchRow(
+    position: SegmentPosition,
     icon: ImageVector,
     title: String,
     text: String,
@@ -319,12 +400,17 @@ private fun SwitchRow(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RowBody(icon, title, text, Modifier.weight(1f).padding(end = 12.dp))
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    Segment(position) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+                .then(RowPadding),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RowBody(icon, title, text, Modifier.weight(1f).padding(end = 12.dp))
+            Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        }
     }
 }
 
@@ -370,11 +456,10 @@ private fun UsernameDialog(current: String, onSave: (String) -> Unit, onDismiss:
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.field_username)) },
         text = {
-            OutlinedTextField(
+            SigiloField(
                 state = name,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                shape = MaterialTheme.shapes.medium
+                label = stringResource(R.string.field_username),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done)
             )
         },
         confirmButton = {

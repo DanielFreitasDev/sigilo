@@ -32,6 +32,9 @@ suspend fun MutableStateFlow<AppNotice?>.guardVaultWrite(write: suspend () -> Un
     false
 } catch (_: VaultLockedException) {
     false
+} catch (_: NoSuchElementException) {
+    // O item foi apagado enquanto esta tela estava aberta; ela mesma se fecha ao perceber.
+    false
 }
 
 val LocalAppContainer = staticCompositionLocalOf<AppContainer> { error("AppContainer não fornecido") }
@@ -40,10 +43,15 @@ val LocalAppContainer = staticCompositionLocalOf<AppContainer> { error("AppConta
 val LocalSnackbar = staticCompositionLocalOf<SnackbarHostState> { error("SnackbarHostState não fornecido") }
 
 /**
- * Abre o seletor de arquivos do Android para escolher onde salvar o backup, sugerindo o nome dado.
- * Quem fornece é a Activity, porque o resultado precisa chegar mesmo se as telas forem desmontadas.
+ * Os seletores de arquivo do backup. Quem os fornece é a Activity, porque o resultado precisa
+ * chegar mesmo se o cofre trancar e as telas forem desmontadas enquanto o usuário escolhe a pasta.
+ *
+ * @property saveCopy escolhe onde gravar uma cópia agora, sugerindo o nome dado.
+ * @property chooseAutoDestination escolhe o arquivo que o backup automático vai manter em dia.
  */
-val LocalBackupPicker = staticCompositionLocalOf<(suggestedName: String) -> Unit> { {} }
+class BackupPickers(val saveCopy: (suggestedName: String) -> Unit = {}, val chooseAutoDestination: (suggestedName: String) -> Unit = {})
+
+val LocalBackupPickers = staticCompositionLocalOf { BackupPickers() }
 
 /**
  * Devolve a ação "copiar segredo": copia marcando como sensível, agenda a limpeza da área de
