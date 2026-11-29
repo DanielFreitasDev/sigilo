@@ -1,0 +1,164 @@
+package io.github.danielfreitasdev.sigilo.data
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.danielfreitasdev.sigilo.BuildConfig
+import io.github.danielfreitasdev.sigilo.core.security.LockoutPolicy
+import java.util.Base64
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/**
+ * Preferências do app. Nada aqui é secreto: fica fora do cofre porque precisa ser lido com ele
+ * trancado (o nome na tela de desbloqueio, o tema, o contador de tentativas).
+ */
+data class AppSettings(
+    val username: String = "",
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val autoLockSeconds: Int = DEFAULT_AUTO_LOCK_SECONDS,
+    val clipboardClearSeconds: Int = DEFAULT_CLIPBOARD_CLEAR_SECONDS,
+    val blockScreenshots: Boolean = DEFAULT_BLOCK_SCREENSHOTS,
+    val biometricEnabled: Boolean = false,
+    /** O cofre acabou de ser criado e ainda não perguntamos se o usuário quer biometria. */
+    val biometricOfferPending: Boolean = false,
+    val failedUnlockAttempts: Int = 0,
+    /** Espera imposta pela última tentativa errada, medida a partir de [blockStartedElapsed]. */
+    val blockWaitMillis: Long = 0,
+    val blockStartedElapsed: Long = 0,
+    val blockBootCount: Int = 0
+) {
+    /**
+     * Quanto falta da espera por tentativas erradas. Se o aparelho reiniciou desde então, o relógio
+     * monotônico recomeçou e não há como saber quanto já passou: a espera vale inteira de novo.
+     */
+    fun blockRemainingMillis(elapsedNow: Long, bootCount: Int): Long {
+        if (blockWaitMillis <= 0) return 0
+        val sameBoot = bootCount == blockBootCount && elapsedNow >= blockStartedElapsed
+        val served = if (sameBoot) elapsedNow - blockStartedElapsed else 0
+        return (blockWaitMillis - served).coerceAtLeast(0)
+    }
+
+    companion object {
+        const val DEFAULT_AUTO_LOCK_SECONDS = 60
+        const val DEFAULT_CLIPBOARD_CLEAR_SECONDS = 30
+
+        /**
+         * No app de uso real as capturas nascem bloqueadas. Só o build de desenvolvimento nasce com
+         * elas liberadas, para dar para registrar e conferir as telas durante os testes.
+         */
+        val DEFAULT_BLOCK_SCREENSHOTS = !BuildConfig.DEBUG
+        val AUTO_LOCK_OPTIONS = listOf(0, 30, 60, 300, 900)
+        val CLIPBOARD_CLEAR_OPTIONS = listOf(15, 30, 60, 120)
+    }
+}
+
+/** Chave do cofre cifrada pela chave biométrica do Android Keystore. Inútil sem a digital do dono. */
+class BiometricBlob(val iv: ByteArray, val ciphertext: ByteArray)
+
+class SettingsRepository(private val store: DataStore<Preferences>) {
+
+    val settings: Flow<AppSettings> = store.data.map { preferences ->
+        AppSettings(
+            username = preferences[USERNAME].orEmpty(),
+            themeMode = preferences[THEME]?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.SYSTEM,
+            autoLockSeconds = preferences[AUTO_LOCK] ?: AppSettings.DEFAULT_AUTO_LOCK_SECONDS,
+            clipboardClearSeconds = preferences[CLIPBOARD_CLEAR] ?: AppSettings.DEFAULT_CLIPBOARD_CLEAR_SECONDS,
+            blockScreenshots = preferences[BLOCK_SCREENSHOTS] ?: AppSettings.DEFAULT_BLOCK_SCREENSHOTS,
+            biometricEnabled = preferences[BIOMETRIC_IV] != null && preferences[BIOMETRIC_KEY] != null,
+            biometricOfferPending = preferences[BIOMETRIC_OFFER] ?: false,
+            failedUnlockAttempts = preferences[FAILED_ATTEMPTS] ?: 0,
+            blockWaitMillis = preferences[BLOCK_WAIT] ?: 0,
+            blockStartedElapsed = preferences[BLOCK_STARTED] ?: 0,
+            blockBootCount = preferences[BLOCK_BOOT] ?: 0
+        )
+    }
+
+    suspend fun current(): AppSettings = settings.first()
+
+    suspend fun setUsername(username: String) = store.edit { it[USERNAME] = username.trim() }
+
+    suspend fun setThemeMode(mode: ThemeMode) = store.edit { it[THEME] = mode.name }
+
+    suspend fun setAutoLockSeconds(seconds: Int) = store.edit { it[AUTO_LOCK] = seconds }
+
+    suspend fun setClipboardClearSeconds(seconds: Int) = store.edit { it[CLIPBOARD_CLEAR] = seconds }
+
+    suspend fun setBlockScreenshots(block: Boolean) = store.edit { it[BLOCK_SCREENSHOTS] = block }
+
+    suspend fun setBiometricOfferPending(pending: Boolean) = store.edit { it[BIOMETRIC_OFFER] = pending }
+
+    suspend fun biometricBlob(): BiometricBlob? {
+        val preferences = store.data.first()
+        val iv = preferences[BIOMETRIC_IV] ?: return null
+        val key = preferences[BIOMETRIC_KEY] ?: return null
+        return BiometricBlob(Base64.getDecoder().decode(iv), Base64.getDecoder().decode(key))
+    }
+
+    suspend fun saveBiometricBlob(blob: BiometricBlob) = store.edit {
+        it[BIOMETRIC_IV] = Base64.getEncoder().encodeToString(blob.iv)
+        it[BIOMETRIC_KEY] = Base64.getEncoder().encodeToString(blob.ciphertext)
+    }
+
+    suspend fun clearBiometricBlob() = store.edit {
+        it.remove(BIOMETRIC_IV)
+        it.remove(BIOMETRIC_KEY)
+    }
+
+    /**
+     * Conta uma tentativa de senha mestra e, passado o limite, impõe uma espera crescente.
+     *
+     * É chamado ANTES de a senha ser testada e desfeito por [resetFailedUnlocks] se ela estiver
+     * certa. Assim, fechar o app à força no meio do teste não livra a tentativa da contagem. O
+     * contador fica em disco: fechar e abrir o app não zera a punição.
+     */
+    suspend fun recordUnlockAttempt(elapsedNow: Long, bootCount: Int) {
+        store.edit { preferences ->
+            val attempts = (preferences[FAILED_ATTEMPTS] ?: 0) + 1
+            preferences[FAILED_ATTEMPTS] = attempts
+            preferences[BLOCK_WAIT] = LockoutPolicy.waitMillisAfter(attempts)
+            preferences[BLOCK_STARTED] = elapsedNow
+            preferences[BLOCK_BOOT] = bootCount
+        }
+    }
+
+    suspend fun resetFailedUnlocks() = store.edit {
+        it.remove(FAILED_ATTEMPTS)
+        it.remove(BLOCK_WAIT)
+        it.remove(BLOCK_STARTED)
+        it.remove(BLOCK_BOOT)
+    }
+
+    /** Depois de uma reinicialização, a espera pendente recomeça a contar a partir de agora. */
+    suspend fun restartBlockAfterReboot(elapsedNow: Long, bootCount: Int) {
+        store.edit { preferences ->
+            val pending = (preferences[BLOCK_WAIT] ?: 0) > 0
+            if (pending && preferences[BLOCK_BOOT] != bootCount) {
+                preferences[BLOCK_STARTED] = elapsedNow
+                preferences[BLOCK_BOOT] = bootCount
+            }
+        }
+    }
+
+    private companion object {
+        val USERNAME = stringPreferencesKey("username")
+        val THEME = stringPreferencesKey("theme_mode")
+        val AUTO_LOCK = intPreferencesKey("auto_lock_seconds")
+        val CLIPBOARD_CLEAR = intPreferencesKey("clipboard_clear_seconds")
+        val BLOCK_SCREENSHOTS = booleanPreferencesKey("block_screenshots")
+        val BIOMETRIC_OFFER = booleanPreferencesKey("biometric_offer_pending")
+        val BIOMETRIC_IV = stringPreferencesKey("biometric_iv")
+        val BIOMETRIC_KEY = stringPreferencesKey("biometric_wrapped_key")
+        val FAILED_ATTEMPTS = intPreferencesKey("failed_unlock_attempts")
+        val BLOCK_WAIT = longPreferencesKey("unlock_block_wait_millis")
+        val BLOCK_STARTED = longPreferencesKey("unlock_block_started_elapsed")
+        val BLOCK_BOOT = intPreferencesKey("unlock_block_boot_count")
+    }
+}

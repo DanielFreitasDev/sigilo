@@ -1,0 +1,305 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pt-BR">
+    <string name="app_name" translatable="false">Sigilo</string>
+
+    <!-- Ações comuns -->
+    <string name="action_back">Voltar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_clear">Limpar busca</string>
+    <string name="action_close">Fechar</string>
+    <string name="action_copy">Copiar</string>
+    <string name="action_copy_current">Copiar senha atual</string>
+    <string name="action_copy_password_of">Copiar a senha de %1$s</string>
+    <string name="action_copy_username">Copiar usuário</string>
+    <string name="action_delete">Apagar</string>
+    <string name="action_delete_from_history">Apagar do histórico</string>
+    <string name="action_edit">Editar</string>
+    <string name="action_hide">Ocultar</string>
+    <string name="action_lock">Trancar cofre</string>
+    <string name="action_save">Salvar</string>
+    <string name="action_show">Mostrar</string>
+    <string name="copied_message">Copiado: %1$s. A área de transferência é limpa em %2$d s.</string>
+
+    <!-- Rótulos de senha -->
+    <string name="label_password">Senha</string>
+    <string name="label_current_password">Senha atual</string>
+    <string name="label_new_password">Nova senha</string>
+    <string name="label_old_password">Senha anterior</string>
+    <string name="password_hidden">Senha oculta</string>
+
+    <!-- Força da senha -->
+    <string-array name="strength_labels">
+        <item>Muito fraca</item>
+        <item>Fraca</item>
+        <item>Razoável</item>
+        <item>Forte</item>
+        <item>Excelente</item>
+    </string-array>
+    <string name="strength_crack_time">%1$s para quebrar</string>
+    <string name="crack_instant">menos de 1 segundo</string>
+    <string name="crack_eternity">mais que a idade do universo</string>
+    <plurals name="crack_seconds">
+        <item quantity="one">%d segundo</item>
+        <item quantity="other">%d segundos</item>
+    </plurals>
+    <plurals name="crack_minutes">
+        <item quantity="one">%d minuto</item>
+        <item quantity="other">%d minutos</item>
+    </plurals>
+    <plurals name="crack_hours">
+        <item quantity="one">%d hora</item>
+        <item quantity="other">%d horas</item>
+    </plurals>
+    <plurals name="crack_days">
+        <item quantity="one">%d dia</item>
+        <item quantity="other">%d dias</item>
+    </plurals>
+    <plurals name="crack_months">
+        <item quantity="one">%d mês</item>
+        <item quantity="other">%d meses</item>
+    </plurals>
+    <plurals name="crack_years">
+        <item quantity="one">%d ano</item>
+        <item quantity="other">%d anos</item>
+    </plurals>
+    <plurals name="crack_centuries">
+        <item quantity="one">%d século</item>
+        <item quantity="other">%d séculos</item>
+    </plurals>
+    <plurals name="crack_thousand_years">
+        <item quantity="one">%d mil anos</item>
+        <item quantity="other">%d mil anos</item>
+    </plurals>
+    <plurals name="crack_million_years">
+        <item quantity="one">%d milhão de anos</item>
+        <item quantity="other">%d milhões de anos</item>
+    </plurals>
+    <plurals name="crack_billion_years">
+        <item quantity="one">%d bilhão de anos</item>
+        <item quantity="other">%d bilhões de anos</item>
+    </plurals>
+
+    <!-- Validade -->
+    <plurals name="days">
+        <item quantity="one">%d dia</item>
+        <item quantity="other">%d dias</item>
+    </plurals>
+    <plurals name="seconds">
+        <item quantity="one">%d segundo</item>
+        <item quantity="other">%d segundos</item>
+    </plurals>
+    <plurals name="minutes">
+        <item quantity="one">%d minuto</item>
+        <item quantity="other">%d minutos</item>
+    </plurals>
+    <plurals name="expiry_valid">
+        <item quantity="one">%d dia</item>
+        <item quantity="other">%d dias</item>
+    </plurals>
+    <plurals name="expiry_soon">
+        <item quantity="one">vence em %d dia</item>
+        <item quantity="other">vence em %d dias</item>
+    </plurals>
+    <plurals name="expiry_overdue">
+        <item quantity="one">venceu há %d dia</item>
+        <item quantity="other">venceu há %d dias</item>
+    </plurals>
+    <string name="expiry_today">venceu hoje</string>
+
+    <!-- Primeiro acesso -->
+    <string name="onboarding_tagline">Seu cofre de senhas. Só seu.</string>
+    <string name="feature_crypto_title">Criptografia de verdade</string>
+    <string name="feature_crypto_text">AES-256 e Argon2id. Só a sua senha mestra abre o cofre.</string>
+    <string name="feature_offline_title">Totalmente offline</string>
+    <string name="feature_offline_text">O app não tem permissão de internet. Nada sai do aparelho.</string>
+    <string name="feature_biometric_title">Biometria</string>
+    <string name="feature_biometric_text">Abra com a digital, protegida pelo chip de segurança do aparelho.</string>
+    <string name="onboarding_create">Criar meu cofre</string>
+    <string name="onboarding_restore">Restaurar um backup</string>
+    <string name="create_title">Crie seu acesso</string>
+    <string name="create_subtitle">A senha mestra é a única que você vai precisar lembrar. Ela nunca é gravada: só serve para abrir o cofre.</string>
+    <string name="create_action">Criar cofre</string>
+    <string name="field_username">Usuário</string>
+    <string name="field_master_password">Senha mestra</string>
+    <string name="field_confirm_password">Confirmar senha mestra</string>
+    <string name="field_backup_password">Senha mestra do backup</string>
+    <string name="master_password_rule" tools:ignore="PluralsCandidate">Mínimo de %1$d caracteres e nota “Forte”. Uma frase com quatro ou mais palavras funciona bem.</string>
+    <string name="error_password_mismatch">As senhas não conferem.</string>
+    <string name="no_recovery_warning">Não existe “esqueci minha senha”. Sem a senha mestra ninguém abre o cofre: nem você, nem o Sigilo.</string>
+    <string name="no_recovery_ack">Entendi e vou guardar bem minha senha mestra</string>
+    <string name="restore_title">Restaurar backup</string>
+    <string name="restore_subtitle">Arquivo: %1$s. Informe a senha mestra que valia quando o backup foi feito.</string>
+    <string name="restore_action">Restaurar</string>
+    <string name="error_storage">Não foi possível gravar no armazenamento do aparelho. Nada foi alterado; libere espaço e tente de novo.</string>
+    <string name="error_unreadable_file">Não foi possível ler esse arquivo.</string>
+    <string name="error_wrong_backup_password">Essa não é a senha mestra deste backup.</string>
+    <string name="error_invalid_backup">O arquivo não é um backup do Sigilo ou está corrompido.</string>
+
+    <!-- Desbloqueio -->
+    <string name="unlock_greeting">Olá, %1$s</string>
+    <string name="unlock_subtitle">Digite sua senha mestra para abrir o cofre.</string>
+    <string name="unlock_action">Desbloquear</string>
+    <string name="unlock_with_biometrics">Usar biometria</string>
+    <string name="unlock_blocked">Muitas tentativas. Tente de novo em %1$s.</string>
+    <plurals name="unlock_wrong_password">
+        <item quantity="one">Senha incorreta. Resta %d tentativa antes de uma espera.</item>
+        <item quantity="other">Senha incorreta. Restam %d tentativas antes de uma espera.</item>
+    </plurals>
+    <string name="unlock_wrong_password_last">Senha incorreta.</string>
+    <string name="unlock_damaged">O arquivo do cofre está danificado. Limpe os dados do app nas configurações do Android e restaure um backup.</string>
+    <string name="unlock_biometric_invalidated">A biometria foi desativada porque as digitais do aparelho mudaram ou a senha mestra foi trocada. Entre com a senha mestra e reative nos Ajustes.</string>
+    <string name="biometric_enroll_title">Ativar biometria</string>
+    <string name="biometric_unlock_title">Abrir o cofre</string>
+    <string name="biometric_use_password">Usar senha mestra</string>
+    <string name="biometric_offer_title">Abrir com a digital?</string>
+    <string name="biometric_offer_text">A chave do cofre fica guardada no chip de segurança do aparelho e só é liberada com a sua digital. A senha mestra continua valendo.</string>
+    <string name="biometric_offer_accept">Ativar biometria</string>
+    <string name="biometric_offer_decline">Agora não</string>
+
+    <!-- Abas -->
+    <string name="tab_vault">Cofre</string>
+    <string name="tab_generator">Gerador</string>
+    <string name="tab_settings">Ajustes</string>
+
+    <!-- Tela inicial -->
+    <string name="home_title">Seu cofre</string>
+    <string name="home_new">Nova senha</string>
+    <string name="home_search">Buscar</string>
+    <string name="home_no_results">Nada encontrado para “%1$s”.</string>
+    <string name="home_section_attention">Precisam de atenção</string>
+    <string name="home_section_others">Todas as outras</string>
+    <plurals name="home_stat_total">
+        <item quantity="one">senha</item>
+        <item quantity="other">senhas</item>
+    </plurals>
+    <string name="home_stat_soon">vencendo</string>
+    <plurals name="home_stat_expired">
+        <item quantity="one">vencida</item>
+        <item quantity="other">vencidas</item>
+    </plurals>
+    <string name="home_empty_title">Seu cofre está vazio</string>
+    <string name="home_empty_text">Cadastre a primeira senha e deixe o Sigilo lembrar por você.</string>
+    <string name="home_empty_action">Cadastrar senha</string>
+    <string name="notice_recovered">O arquivo do cofre estava danificado; a versão anterior foi restaurada. Confira suas alterações mais recentes.</string>
+
+    <!-- Item -->
+    <string name="field_entry_title">Nome</string>
+    <string name="field_entry_title_hint">Ex.: Sistema do trabalho</string>
+    <string name="field_entry_username">Usuário ou login</string>
+    <string name="field_entry_username_hint">Ex.: maria.silva</string>
+    <string name="field_entry_url">Site ou endereço (opcional)</string>
+    <string name="field_entry_url_hint">Ex.: sistema.empresa.com.br</string>
+    <string name="field_notes">Anotações</string>
+    <string name="detail_current_password">Senha atual</string>
+    <string name="detail_in_use_since">Em uso desde %1$s</string>
+    <string name="detail_change_password">Trocar senha</string>
+    <plurals name="detail_rotation_info">
+        <item quantity="one">Troca a cada %1$d dia · prazo: %2$s</item>
+        <item quantity="other">Troca a cada %1$d dias · prazo: %2$s</item>
+    </plurals>
+    <string name="detail_history">Histórico</string>
+    <plurals name="detail_history_title">
+        <item quantity="one">Histórico (%d senha anterior)</item>
+        <item quantity="other">Histórico (%d senhas anteriores)</item>
+    </plurals>
+    <string name="detail_history_empty">Nenhuma senha anterior ainda. Ao trocar a senha, a antiga fica guardada aqui.</string>
+    <string name="detail_history_period">De %1$s a %2$s</string>
+    <string name="detail_dates">Criado em %1$s · Atualizado em %2$s</string>
+    <string name="delete_entry_title">Apagar “%1$s”?</string>
+    <string name="delete_entry_text">A senha atual e todo o histórico deste item serão apagados. Não dá para desfazer.</string>
+    <string name="delete_history_title">Apagar do histórico?</string>
+    <string name="delete_history_text">Essa senha antiga deixará de ser lembrada, e o Sigilo não avisará mais se você tentar reutilizá-la.</string>
+
+    <!-- Cadastro e edição -->
+    <string name="editor_title_new">Nova senha</string>
+    <string name="editor_title_edit">Editar</string>
+    <string name="editor_suggest">Sugerir uma senha</string>
+    <string name="editor_rotation_title">Validade da senha</string>
+    <string name="editor_rotation_text">De quanto em quanto tempo o sistema obriga a trocar. O Sigilo avisa quando o prazo estiver perto.</string>
+    <string name="editor_rotation_never">Sem validade</string>
+    <string name="editor_rotation_other">Outro</string>
+    <string name="editor_rotation_custom">Validade em dias</string>
+
+    <!-- Troca de senha -->
+    <string name="change_title">Trocar senha</string>
+    <string name="change_intro">Escolha a senha nova de “%1$s” e salve aqui antes de trocar no sistema. A atual vai para o histórico e as duas ficam à mão.</string>
+    <string name="change_step_current">Senha atual (o sistema costuma pedir)</string>
+    <string name="change_same_as_current">É igual à senha atual.</string>
+    <string name="change_already_used">Você já usou essa senha neste item (até %1$s). Muitos sistemas recusam senhas repetidas.</string>
+    <string name="change_save">Salvar e copiar</string>
+    <string name="change_saved">Senha nova salva e copiada (a área de transferência é limpa em %1$d s). A anterior está no histórico.</string>
+    <string name="change_suggestions_title">Sugestões de senha</string>
+    <string name="change_reuse_title">Senha já usada</string>
+    <string name="change_reuse_text">Essa senha está no histórico deste item. Se o sistema proíbe repetir senhas, ele vai recusar. Salvar mesmo assim?</string>
+    <string name="change_reuse_confirm">Salvar mesmo assim</string>
+
+    <!-- Gerador -->
+    <string name="generator_title">Gerador</string>
+    <string name="generator_subtitle">Senhas avulsas para o que ainda não está no cofre. Toque numa sugestão para copiar.</string>
+    <string name="generator_mode_random">Aleatória</string>
+    <string name="generator_mode_word">Com palavra</string>
+    <string name="generator_word_label">Palavra ou nome</string>
+    <string name="generator_word_placeholder">Ex.: Marina, cachorro</string>
+    <string name="generator_word_hint">A palavra vira trocadilho (a→@, i→!, e→3) e ganha um trecho aleatório, que é o que dá força à senha.</string>
+    <string name="generator_difficulty">Dificuldade</string>
+    <string-array name="difficulty_labels">
+        <item>Fácil</item>
+        <item>Média</item>
+        <item>Difícil</item>
+        <item>Extrema</item>
+    </string-array>
+    <string name="generator_length" tools:ignore="PluralsCandidate">Tamanho: %1$d caracteres</string>
+    <string name="generator_uppercase">Maiúsculas</string>
+    <string name="generator_lowercase">Minúsculas</string>
+    <string name="generator_digits">Números</string>
+    <string name="generator_symbols">Símbolos</string>
+    <string name="generator_avoid_ambiguous">Sem parecidos (0/O, 1/l)</string>
+    <string name="generator_suggestions">Sugestões</string>
+    <string name="generator_regenerate">Gerar outras</string>
+    <string name="generator_empty_word">Digite uma palavra ou nome para receber sugestões.</string>
+    <string name="generator_use">Usar esta senha</string>
+
+    <!-- Ajustes -->
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_section_appearance">Aparência</string>
+    <string name="settings_theme">Tema</string>
+    <string-array name="theme_labels">
+        <item>Sistema</item>
+        <item>Claro</item>
+        <item>Escuro</item>
+    </string-array>
+    <string name="settings_section_security">Segurança</string>
+    <string name="settings_biometric">Desbloqueio por biometria</string>
+    <string name="settings_biometric_text">Abra o cofre com a digital em vez da senha mestra.</string>
+    <string name="settings_biometric_not_enrolled">Cadastre uma digital nas configurações do Android para usar.</string>
+    <string name="settings_biometric_unsupported">Este aparelho não tem biometria forte disponível.</string>
+    <string name="settings_auto_lock">Bloqueio automático</string>
+    <string name="settings_auto_lock_immediately">Imediatamente</string>
+    <string name="settings_clipboard">Limpar área de transferência</string>
+    <string name="settings_screenshots">Bloquear capturas de tela</string>
+    <string name="settings_screenshots_text">Também esconde o app na lista de recentes.</string>
+    <string name="settings_master_password">Trocar senha mestra</string>
+    <string name="settings_master_password_text">Gera também uma chave nova para o cofre.</string>
+    <string name="settings_section_backup">Backup</string>
+    <string name="settings_backup">Exportar backup cifrado</string>
+    <string name="settings_backup_text">Um arquivo que só abre com a sua senha mestra. Guarde fora do celular.</string>
+    <string name="backup_file_name" translatable="false">sigilo-backup-%1$s.sgl</string>
+    <string name="backup_saved">Backup salvo. Ele só abre com a senha mestra de hoje.</string>
+    <string name="backup_failed">O backup NÃO foi salvo. Exporte de novo.</string>
+    <string name="settings_section_account">Geral</string>
+    <string name="settings_offline">Sem acesso à internet</string>
+    <string name="settings_offline_text">O app não tem a permissão de rede: o cofre não sai do aparelho.</string>
+    <string name="settings_about">Sobre o Sigilo</string>
+    <string name="settings_version">Versão %1$s</string>
+    <string name="settings_about_title">Sigilo %1$s</string>
+    <string name="settings_about_text">Cofre de senhas local e offline.\n\nCriptografia: a senha mestra passa pelo Argon2id (64 MiB, 3 iterações) e protege a chave do cofre; o conteúdo é cifrado com AES-256-GCM. A biometria usa uma chave do Android Keystore que só funciona com a sua digital.\n\nBibliotecas de código aberto: Jetpack Compose e AndroidX (Apache 2.0), Kotlin e kotlinx (Apache 2.0), Bouncy Castle (MIT), zxcvbn4j (MIT), dicionários pt-BR do zxcvbn-ts (MIT; palavras comuns derivadas do OpenSubtitles via OPUS, ODC-BY), fontes Manrope e JetBrains Mono (SIL OFL 1.1).</string>
+
+    <!-- Troca da senha mestra -->
+    <string name="master_change_intro">A senha mestra nova passa a valer para abrir o app. Backups antigos continuam abrindo com a senha da época em que foram feitos.</string>
+    <string name="master_current">Senha mestra atual</string>
+    <string name="master_new">Nova senha mestra</string>
+    <string name="master_wrong_current">Senha mestra atual incorreta.</string>
+    <string name="master_save">Trocar senha mestra</string>
+    <string name="master_changed">Senha mestra trocada.</string>
+    <string name="master_changed_biometrics_off">Senha mestra trocada. Reative a biometria nos Ajustes.</string>
+</resources>

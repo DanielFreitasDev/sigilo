@@ -1,0 +1,138 @@
+package io.github.danielfreitasdev.sigilo.ui.unlock
+
+import android.app.Activity
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.danielfreitasdev.sigilo.AppNotice
+import io.github.danielfreitasdev.sigilo.core.security.LockoutPolicy
+import io.github.danielfreitasdev.sigilo.core.vault.UnlockResult
+import io.github.danielfreitasdev.sigilo.core.vault.VaultRepository
+import io.github.danielfreitasdev.sigilo.data.AppSettings
+import io.github.danielfreitasdev.sigilo.data.MonotonicClock
+import io.github.danielfreitasdev.sigilo.data.SettingsRepository
+import io.github.danielfreitasdev.sigilo.security.BiometricUnlock
+import io.github.danielfreitasdev.sigilo.security.BiometricUnlockResult
+import java.io.IOException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+
+sealed interface UnlockError {
+    /** @property attemptsLeft erros que ainda cabem antes de o app impor espera. */
+    data class WrongPassword(val attemptsLeft: Int) : UnlockError
+    data object Damaged : UnlockError
+
+    /** O arquivo do cofre não pôde ser lido ou regravado agora (ex.: armazenamento cheio). */
+    data object Storage : UnlockError
+    data object BiometricInvalidated : UnlockError
+    data class BiometricFailed(val message: String) : UnlockError
+}
+
+class UnlockViewModel(
+    private val vault: VaultRepository,
+    private val settings: SettingsRepository,
+    private val biometrics: BiometricUnlock,
+    private val notices: MutableStateFlow<AppNotice?>,
+    private val clock: MonotonicClock
+) : ViewModel() {
+    val password = TextFieldState()
+    var settingsState by mutableStateOf(AppSettings())
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<UnlockError?>(null)
+        private set
+
+    /** Muda a cada senha errada; a tela usa como gatilho da animação de "não". */
+    var rejections by mutableIntStateOf(0)
+        private set
+
+    init {
+        viewModelScope.launch {
+            settings.restartBlockAfterReboot(clock.elapsedMillis(), clock.bootCount())
+            settings.settings.collect { settingsState = it }
+        }
+    }
+
+    /** Milissegundos que faltam para liberar nova tentativa; 0 se está liberado. */
+    fun blockedFor(): Long = settingsState.blockRemainingMillis(clock.elapsedMillis(), clock.bootCount())
+
+    fun unlockWithPassword() {
+        if (busy || password.text.isEmpty() || blockedFor() > 0) return
+        busy = true
+        viewModelScope.launch {
+            val secret = password.text.toString().toCharArray()
+            try {
+                // Conta antes de testar: quem fechar o app no meio do cálculo não escapa da contagem.
+                settings.recordUnlockAttempt(clock.elapsedMillis(), clock.bootCount())
+                when (val result = vault.unlock(secret)) {
+                    is UnlockResult.Success -> {
+                        settings.resetFailedUnlocks()
+                        error = null
+                        if (result.recoveredFromBackup) notices.value = AppNotice.RECOVERED_FROM_PREVIOUS_VERSION
+                    }
+
+                    UnlockResult.WrongPassword -> {
+                        val attempts = settings.current().failedUnlockAttempts
+                        error = UnlockError.WrongPassword((LockoutPolicy.FREE_ATTEMPTS - attempts).coerceAtLeast(0))
+                        rejections++
+                    }
+
+                    UnlockResult.Damaged, UnlockResult.KeyRejected -> {
+                        // Não foi um palpite errado: o arquivo é que não abre. Não conta como tentativa.
+                        settings.resetFailedUnlocks()
+                        error = UnlockError.Damaged
+                    }
+                }
+            } catch (_: IOException) {
+                settings.resetFailedUnlocks()
+                error = UnlockError.Storage
+            } finally {
+                secret.fill('\u0000')
+                // A senha digitada não fica na memória nem depois de acertar nem depois de errar.
+                password.clearText()
+                busy = false
+            }
+        }
+    }
+
+    fun unlockWithBiometrics(activity: Activity) {
+        if (busy) return
+        viewModelScope.launch {
+            when (val result = biometrics.unlock(activity)) {
+                is BiometricUnlockResult.Unlocked -> try {
+                    when (val unlocked = vault.unlockWithKey(result.vaultKey)) {
+                        is UnlockResult.Success -> {
+                            settings.resetFailedUnlocks()
+                            error = null
+                            if (unlocked.recoveredFromBackup) notices.value = AppNotice.RECOVERED_FROM_PREVIOUS_VERSION
+                        }
+
+                        // A chave guardada é de antes de uma troca de senha mestra ou de uma restauração.
+                        UnlockResult.KeyRejected -> {
+                            biometrics.disable()
+                            error = UnlockError.BiometricInvalidated
+                        }
+
+                        UnlockResult.Damaged, UnlockResult.WrongPassword -> error = UnlockError.Damaged
+                    }
+                } catch (_: IOException) {
+                    error = UnlockError.Storage
+                } finally {
+                    result.vaultKey.fill(0)
+                }
+
+                BiometricUnlockResult.Invalidated -> error = UnlockError.BiometricInvalidated
+
+                is BiometricUnlockResult.Failed -> error = UnlockError.BiometricFailed(result.message)
+
+                BiometricUnlockResult.Cancelled -> Unit
+            }
+        }
+    }
+}

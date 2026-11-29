@@ -1,0 +1,80 @@
+package io.github.danielfreitasdev.sigilo
+
+import android.content.Context
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.preferencesDataStoreFile
+import io.github.danielfreitasdev.sigilo.core.crypto.KdfParams
+import io.github.danielfreitasdev.sigilo.core.generator.PasswordGenerator
+import io.github.danielfreitasdev.sigilo.core.vault.VaultRepository
+import io.github.danielfreitasdev.sigilo.core.vault.VaultStorage
+import io.github.danielfreitasdev.sigilo.data.AndroidMonotonicClock
+import io.github.danielfreitasdev.sigilo.data.BackupExport
+import io.github.danielfreitasdev.sigilo.data.MonotonicClock
+import io.github.danielfreitasdev.sigilo.data.SettingsRepository
+import io.github.danielfreitasdev.sigilo.data.StrengthService
+import io.github.danielfreitasdev.sigilo.security.AutoLocker
+import io.github.danielfreitasdev.sigilo.security.BiometricUnlock
+import io.github.danielfreitasdev.sigilo.security.KeystoreBiometricUnlock
+import io.github.danielfreitasdev.sigilo.security.NativeArgon2id
+import io.github.danielfreitasdev.sigilo.security.SecureClipboard
+import java.security.SecureRandom
+import java.time.Clock
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/** Aviso que uma tela deixa para a próxima mostrar (ex.: o desbloqueio avisa a tela inicial). */
+enum class AppNotice { RECOVERED_FROM_PREVIOUS_VERSION, BACKUP_SAVED, BACKUP_FAILED, STORAGE_FAILED }
+
+/**
+ * Monta, uma única vez, os objetos que o app inteiro compartilha (injeção de dependência manual).
+ * Para um app deste tamanho, um framework como o Hilt só acrescentaria etapas de build.
+ *
+ * Os parâmetros com valor padrão existem para os testes de tela: eles trocam a biometria por um
+ * dublê e usam um custo de Argon2id baixo para não levar segundos por desbloqueio.
+ */
+class AppContainer(
+    context: Context,
+    kdfParams: KdfParams = KdfParams.DEFAULT,
+    backgroundDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    biometrics: BiometricUnlock? = null,
+    monotonicClock: MonotonicClock? = null,
+    val clock: Clock = Clock.systemDefaultZone()
+) {
+    private val appContext = context.applicationContext
+
+    /** Vive enquanto o processo viver; usado pelo que não pode morrer junto com uma tela. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    val settings = SettingsRepository(
+        PreferenceDataStoreFactory.create(
+            corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            produceFile = { appContext.preferencesDataStoreFile("settings") }
+        )
+    )
+
+    val vault = VaultRepository(
+        storage = VaultStorage(appContext.filesDir.toPath().resolve("vault")),
+        dispatcher = backgroundDispatcher,
+        clock = clock,
+        kdfParams = kdfParams,
+        argon2 = NativeArgon2id()
+    )
+
+    val generator = PasswordGenerator(SecureRandom())
+    val strength = StrengthService(scope, backgroundDispatcher)
+    val biometrics: BiometricUnlock = biometrics ?: KeystoreBiometricUnlock(appContext, settings)
+    val clipboard = SecureClipboard(appContext, scope)
+    val autoLocker = AutoLocker(vault, settings, scope)
+    val notices = MutableStateFlow<AppNotice?>(null)
+    val monotonicClock: MonotonicClock = monotonicClock ?: AndroidMonotonicClock(appContext)
+    val backupExport = BackupExport(appContext, scope, notices)
+
+    fun close() = scope.cancel()
+}
