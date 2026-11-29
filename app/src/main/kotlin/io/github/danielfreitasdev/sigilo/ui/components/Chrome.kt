@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.danielfreitasdev.sigilo.R
@@ -237,25 +238,35 @@ fun ScreenTitle(title: String, modifier: Modifier = Modifier, eyebrow: String? =
     }
 }
 
+private val SegmentedHeight = 46.dp
+private val SegmentedInset = 4.dp
+private val SegmentLabelPadding = 6.dp
+
 /**
  * Escolha única entre poucas opções. A marca da opção ativa desliza de uma para a outra com uma
- * mola, em vez de pular: o olho acompanha a mudança.
+ * mola, em vez de pular: o olho acompanha a mudança. Com a fonte do sistema ampliada, o controle
+ * fica mais alto e, se um rótulo não couber na largura, todos encolhem juntos: um rótulo cortado
+ * não se lê.
  */
 @Composable
 fun SegmentedControl(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val dark = LocalSigiloColors.current.isDark
     val scheme = MaterialTheme.colorScheme
     val thumb = if (dark) scheme.surfaceBright else scheme.surfaceContainerLowest
+    val textStyle = MaterialTheme.typography.labelLarge
+    // A altura acompanha a fonte do sistema: ampliada, a linha do rótulo não cabe na altura normal.
+    val lineHeight = with(LocalDensity.current) { if (textStyle.lineHeight.isSp) textStyle.lineHeight.toDp() else 0.dp }
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .height(max(SegmentedHeight, lineHeight + SegmentedInset * 2 + 4.dp))
             .clip(CircleShape)
             .background(scheme.surfaceContainerHigh)
-            .padding(4.dp)
+            .padding(SegmentedInset)
     ) {
         val slot = maxWidth / options.size
         val offset by animateDpAsState(slot * selected, spring(dampingRatio = 0.78f, stiffness = 420f), label = "opção ativa")
+        val labelStyle = fittingStyle(options, textStyle, slot - SegmentLabelPadding * 2)
         Box(
             Modifier
                 .offset { IntOffset(offset.roundToPx(), 0) }
@@ -278,10 +289,11 @@ fun SegmentedControl(options: List<String>, selected: Int, onSelect: (Int) -> Un
                 ) {
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = labelStyle,
                         color = if (index == selected) scheme.onSurface else scheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = SegmentLabelPadding)
                     )
                 }
             }

@@ -3,6 +3,7 @@ package io.github.danielfreitasdev.sigilo.ui.vault
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +75,7 @@ import io.github.danielfreitasdev.sigilo.ui.components.SectionLabel
 import io.github.danielfreitasdev.sigilo.ui.components.Segment
 import io.github.danielfreitasdev.sigilo.ui.components.SegmentGap
 import io.github.danielfreitasdev.sigilo.ui.components.SegmentPosition
+import io.github.danielfreitasdev.sigilo.ui.components.fittingStyle
 import io.github.danielfreitasdev.sigilo.ui.rememberSecretCopier
 import io.github.danielfreitasdev.sigilo.ui.theme.LocalSigiloColors
 import io.github.danielfreitasdev.sigilo.ui.theme.TABULAR_FIGURES
@@ -270,37 +273,49 @@ private fun BackupReminder(backup: BackupStatus, onOpenBackup: () -> Unit, modif
 private fun Summary(state: HomeState, modifier: Modifier = Modifier) {
     val colors = LocalSigiloColors.current
     val scheme = MaterialTheme.colorScheme
+    val total = pluralStringResource(R.plurals.home_stat_total, state.total)
+    val soon = stringResource(R.string.home_stat_soon)
+    val expired = pluralStringResource(R.plurals.home_stat_expired, state.expired)
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = scheme.surfaceContainerLow,
         border = BorderStroke(1.dp, scheme.outlineVariant)
     ) {
-        Row(Modifier.height(IntrinsicSize.Min).padding(vertical = 16.dp)) {
-            Stat(state.total, pluralStringResource(R.plurals.home_stat_total, state.total), scheme.onSurface, Modifier.weight(1f))
-            StatDivider()
-            Stat(state.expiringSoon, stringResource(R.string.home_stat_soon), colors.warning, Modifier.weight(1f))
-            StatDivider()
-            Stat(state.expired, pluralStringResource(R.plurals.home_stat_expired, state.expired), scheme.error, Modifier.weight(1f))
+        BoxWithConstraints {
+            // As três legendas dividem a faixa em partes iguais. Com a fonte do sistema ampliada,
+            // "vencendo" não cabe na sua parte: as três encolhem juntas, em vez de uma ser cortada.
+            val column = (maxWidth - StatDividerWidth * 2) / 3 - StatPadding * 2
+            val labelStyle = fittingStyle(listOf(total, soon, expired), MaterialTheme.typography.labelMedium, column)
+            Row(Modifier.height(IntrinsicSize.Min).padding(vertical = 16.dp)) {
+                Stat(state.total, total, scheme.onSurface, labelStyle, Modifier.weight(1f))
+                StatDivider()
+                Stat(state.expiringSoon, soon, colors.warning, labelStyle, Modifier.weight(1f))
+                StatDivider()
+                Stat(state.expired, expired, scheme.error, labelStyle, Modifier.weight(1f))
+            }
         }
     }
 }
 
+private val StatDividerWidth = 1.dp
+private val StatPadding = 18.dp
+
 @Composable
 private fun StatDivider() {
-    Surface(Modifier.fillMaxHeight().width(1.dp), color = MaterialTheme.colorScheme.outlineVariant) {}
+    Surface(Modifier.fillMaxHeight().width(StatDividerWidth), color = MaterialTheme.colorScheme.outlineVariant) {}
 }
 
 /** Número em destaque com legenda; fica apagado quando é zero, para a cor só aparecer quando há o que avisar. */
 @Composable
-private fun Stat(value: Int, label: String, accent: Color, modifier: Modifier = Modifier) {
-    Column(modifier.padding(horizontal = 18.dp)) {
+private fun Stat(value: Int, label: String, accent: Color, labelStyle: TextStyle, modifier: Modifier = Modifier) {
+    Column(modifier.padding(horizontal = StatPadding)) {
         Text(
             text = value.toString(),
             style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = TABULAR_FIGURES),
             color = if (value > 0) accent else MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(label, style = labelStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 

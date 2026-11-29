@@ -4,11 +4,13 @@ import android.app.Application
 import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import io.github.danielfreitasdev.sigilo.AppContainer
 import io.github.danielfreitasdev.sigilo.core.crypto.KdfParams
@@ -77,8 +79,15 @@ abstract class ScreenTestBase {
     @After
     fun tearDownContainer() = container.close()
 
-    protected fun launch(pickers: BackupPickers? = null, themeMode: ThemeMode = ThemeMode.SYSTEM) = rule.setContent {
-        SigiloTheme(themeMode) { WithPickers(pickers) { SigiloRoot(container) } }
+    /** @param fontScale ampliação da fonte do sistema ("Tamanho da fonte" nas configurações do Android). */
+    protected fun launch(pickers: BackupPickers? = null, themeMode: ThemeMode = ThemeMode.SYSTEM, fontScale: Float = 1f) = rule.setContent {
+        WithFontScale(fontScale) { SigiloTheme(themeMode) { WithPickers(pickers) { SigiloRoot(container) } } }
+    }
+
+    @Composable
+    private fun WithFontScale(fontScale: Float, content: @Composable () -> Unit) {
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * fontScale), content = content)
     }
 
     @Composable
