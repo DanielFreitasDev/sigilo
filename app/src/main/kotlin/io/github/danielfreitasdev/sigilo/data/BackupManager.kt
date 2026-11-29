@@ -13,15 +13,16 @@ import io.github.danielfreitasdev.sigilo.core.vault.VaultState
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
-import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
 import java.time.Clock
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +71,10 @@ data class BackupStatus(
  * Toda gravação é conferida (o documento é relido e comparado byte a byte), porque um backup pela
  * metade que pareça bom é a pior falha possível num cofre sem recuperação de senha. Só uma gravação
  * conferida conta como backup.
+ *
+ * O destino pertence a outro app, que pode lançar qualquer exceção, travar ou mentir. Toda chamada a
+ * ele passa por [withProvider]: com limite de tempo, e qualquer erro vira falha registrada e
+ * avisada, nunca uma queda do app nem um backup automático que para em silêncio.
  */
 class BackupManager(
     private val context: Context,
@@ -82,14 +87,21 @@ class BackupManager(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** Espera depois de uma alteração antes do backup automático, para juntar alterações em sequência. */
     private val autoDelay: Duration = DEFAULT_AUTO_DELAY,
-    /** Quanto esperar pelo app dono do destino antes de dar a gravação por perdida. */
+    /** Quanto esperar pelo app dono do destino, em cada chamada, antes de dá-la por perdida. */
     private val writeTimeout: Duration = DEFAULT_WRITE_TIMEOUT
 ) {
     /** Uma gravação de cada vez, manual ou automática: as preferências do backup não podem se cruzar. */
     private val writeLock = Mutex()
 
-    /** Gravações que estouraram o limite e continuam presas no provedor, por destino. Sob [writeLock]. */
-    private val stuckWrites = mutableMapOf<Uri, Job>()
+    /** Chamadas que estouraram o limite e continuam presas no provedor, por destino. Sob [writeLock]. */
+    private val stuckCalls = mutableMapOf<Uri, Job>()
+
+    /**
+     * O próximo backup automático relê o destino mesmo sem mudança no cofre: o arquivo pode ter sido
+     * apagado ou trocado por fora. Vale na abertura do app (por isso começa ligado) e em "Tentar de
+     * novo".
+     */
+    private val checkDestination = AtomicBoolean(true)
     private val shareLock = Mutex()
 
     /** Impressão digital da cópia em `cacheDir` para compartilhar; `null` = nenhuma. Sob [shareLock]. */
@@ -127,25 +139,36 @@ class BackupManager(
     /**
      * Exportação manual para o documento que o seletor `CreateDocument` acabou de criar. Lê o cofre
      * em disco neste momento, grava, confere e publica [AppNotice.BACKUP_SAVED] ou
-     * [AppNotice.BACKUP_FAILED]. Se não deu certo, o documento recém-criado é apagado.
+     * [AppNotice.BACKUP_FAILED]. Se não deu certo, o documento é apagado quando esta exportação o
+     * estragou ou quando ele já estava vazio; um documento com conteúdo anterior fica.
      *
      * @param destination o documento criado, ou `null` se o usuário desistiu (nada acontece).
      */
     fun exportTo(destination: Uri?): Job? {
         if (destination == null) return null
         return scope.launch {
-            val saved = writeLock.withLock {
-                val bytes = vault.storedFile()
-                if (bytes != null && writeVerified(destination, bytes)) {
-                    settings.recordBackup(fingerprint(bytes), clock.millis())
-                    true
-                } else {
-                    withContext(ioDispatcher) { documents.delete(destination) }
-                    false
-                }
-            }
+            val saved = writeLock.withLock { orNull { export(destination) } ?: false }
             notices.value = if (saved) AppNotice.BACKUP_SAVED else AppNotice.BACKUP_FAILED
         }
+    }
+
+    private suspend fun export(destination: Uri): Boolean {
+        // O seletor pode devolver um documento que já existia (o usuário escolheu "substituir" um
+        // backup antigo). Saber antes se ele estava vazio decide o que se pode apagar se falhar.
+        val wasEmpty = withProvider(destination) { isEmpty(destination) }
+        val bytes = vault.storedFile()
+        val outcome = if (bytes == null) WriteOutcome.UNTOUCHED else writeVerified(destination, bytes)
+        if (bytes != null && outcome == WriteOutcome.VERIFIED) {
+            settings.recordBackup(fingerprint(bytes), clock.millis())
+            return true
+        }
+        // Apaga só o que esta exportação estragou, ou o documento vazio que o seletor criou: um
+        // arquivo de 0 byte com nome de backup enganaria o usuário. Se não dá para saber o que havia,
+        // ou se a chamada ficou presa, não apaga: o aviso de falha basta.
+        if (outcome == WriteOutcome.DAMAGED || (outcome == WriteOutcome.UNTOUCHED && wasEmpty == true)) {
+            withProvider(destination) { documents.delete(destination) }
+        }
+        return false
     }
 
     /**
@@ -159,7 +182,7 @@ class BackupManager(
     fun enableAutoBackup(destination: Uri?): Job? {
         if (destination == null) return null
         return scope.launch {
-            val enabled = writeLock.withLock { enable(destination) }
+            val enabled = writeLock.withLock { orNull { enable(destination) } ?: false }
             notices.value = if (enabled) AppNotice.AUTO_BACKUP_ENABLED else AppNotice.AUTO_BACKUP_SETUP_FAILED
         }
     }
@@ -167,13 +190,16 @@ class BackupManager(
     /** Desliga o backup automático e devolve a permissão. O arquivo do usuário fica onde está. */
     fun disableAutoBackup(): Job = scope.launch {
         writeLock.withLock {
-            settings.backup.first().autoUri?.let { releaseAccess(it.toUri()) }
-            settings.disableAutoBackup()
+            orNull {
+                settings.backup.first().autoUri?.let { releaseAccess(it.toUri()) }
+                settings.disableAutoBackup()
+            }
         }
     }
 
-    /** Pede uma nova tentativa do backup automático (ex.: depois de uma falha). */
+    /** Pede uma nova tentativa do backup automático (ex.: depois de uma falha), relendo o destino. */
     fun retryAutoBackup() {
+        checkDestination.set(true)
         autoRequests.trySend(Unit)
     }
 
@@ -212,15 +238,18 @@ class BackupManager(
     private suspend fun watchVaultFile() {
         combine(vault.revision, vault.state.map { it == VaultState.Missing }.distinctUntilChanged()) { revision, _ -> revision }
             .collect {
-                val current = vault.storedFile()?.let(::fingerprint)
-                storedFingerprint.value = current
-                // Cópias para compartilhar ficam velhas quando o cofre muda: depois de uma troca de
-                // senha mestra, uma delas ainda abriria com a senha antiga. A cópia do cofre atual
-                // fica, porque o app que a recebeu pode ainda estar lendo.
-                shareLock.withLock {
-                    if (sharedFingerprint != current) {
-                        withContext(ioDispatcher) { shareFolder().deleteRecursively() }
-                        sharedFingerprint = null
+                // Um erro ao ler o cofre não pode encerrar a vigia: a próxima gravação lê de novo.
+                orNull {
+                    val current = vault.storedFile()?.let(::fingerprint)
+                    storedFingerprint.value = current
+                    // Cópias para compartilhar ficam velhas quando o cofre muda: depois de uma troca de
+                    // senha mestra, uma delas ainda abriria com a senha antiga. A cópia do cofre atual
+                    // fica, porque o app que a recebeu pode ainda estar lendo.
+                    shareLock.withLock {
+                        if (sharedFingerprint != current) {
+                            withContext(ioDispatcher) { shareFolder().deleteRecursively() }
+                            sharedFingerprint = null
+                        }
                     }
                 }
                 autoRequests.trySend(Unit)
@@ -235,19 +264,34 @@ class BackupManager(
             do {
                 delay(autoDelay)
             } while (autoRequests.tryReceive().isSuccess)
-            backUpToAutoDestination()
+            // Este laço não pode morrer: sem ele nenhuma alteração seguinte chegaria ao destino, e a
+            // tela inicial não avisa nada enquanto o automático está ligado. Erros do provedor já
+            // viram falha lá dentro; isto cobre o resto (preferências ou cofre ilegíveis).
+            if (orNull { backUpToAutoDestination() } == null) {
+                orNull { settings.recordAutoBackupFailure() }
+                notices.value = AppNotice.AUTO_BACKUP_FAILED
+            }
         }
     }
 
     private suspend fun backUpToAutoDestination() {
         writeLock.withLock {
+            val check = checkDestination.getAndSet(false)
             val preferences = settings.backup.first()
             val destination = preferences.autoUri?.toUri() ?: return
             val bytes = vault.storedFile() ?: return
             val current = fingerprint(bytes)
-            if (current == preferences.autoFingerprint && !preferences.autoFailed) return
-            // Falha não apaga nem trunca nada: o que está no destino pode ser o último backup bom.
-            if (writeVerified(destination, bytes)) {
+            if (current == preferences.autoFingerprint && !preferences.autoFailed) {
+                // O destino já recebeu este cofre. Na abertura do app e em "Tentar de novo" ele é
+                // relido assim mesmo, porque pode ter sido apagado ou trocado por fora. Relê em vez
+                // de só olhar o tamanho: o arquivo tem poucos kilobytes, e tamanho igual não prova o
+                // conteúdo. Se não confere, segue para regravar (e, não dando, marcar a falha).
+                if (!check || withProvider(destination) { readsBackAs(destination, bytes) } == true) return
+            }
+            // A gravação substitui o arquivo no lugar, sem versão anterior: se falhar no meio, o
+            // destino pode ficar com um arquivo incompleto até a próxima tentativa. Por isso a falha
+            // fica registrada e a tela inicial avisa. Só uma recusa antes de abrir não toca nele.
+            if (writeVerified(destination, bytes) == WriteOutcome.VERIFIED) {
                 settings.recordAutoBackup(current, clock.millis())
             } else {
                 settings.recordAutoBackupFailure()
@@ -261,57 +305,52 @@ class BackupManager(
         val bytes = vault.storedFile() ?: return false
         val previous = settings.backup.first().autoUri
         val sameDestination = previous == destination.toString()
-        val granted = withContext(ioDispatcher) {
-            try {
-                documents.takePersistentAccess(destination)
-                true
-            } catch (_: SecurityException) {
-                // O provedor não oferece permissão persistente: o app perderia o acesso ao reiniciar.
-                false
-            }
-        }
+        // Sem permissão persistente (o provedor não a oferece, por exemplo), o app perderia o acesso
+        // ao reiniciar. Quem responde aqui é o sistema, não o provedor: não precisa de limite.
+        val granted = withContext(ioDispatcher) { orNull { documents.takePersistentAccess(destination) } } != null
         if (!granted) return false
-        if (!writeVerified(destination, bytes)) {
+        if (writeVerified(destination, bytes) != WriteOutcome.VERIFIED) {
             if (!sameDestination) releaseAccess(destination)
             return false
         }
         if (previous != null && !sameDestination) releaseAccess(previous.toUri())
-        val name = withContext(ioDispatcher) { documents.displayName(destination) } ?: destination.lastPathSegment ?: destination.toString()
+        val name = withProvider(destination) { documents.displayName(destination) } ?: destination.lastPathSegment ?: destination.toString()
         settings.enableAutoBackup(destination.toString(), name, fingerprint(bytes), clock.millis())
         return true
     }
 
     /**
-     * Grava [bytes] em [destination] e confere relendo. Releitura impossível (o provedor não deixa
-     * ler de volta) conta como gravado: limitação do provedor não pode virar alarme falso.
+     * Chama o app dono de [destination] com limite de tempo. `null` se a chamada falhou (qualquer
+     * exceção), estourou [writeTimeout] ou se o destino ainda tem uma chamada anterior presa.
      *
-     * A gravação passa pelo app dono do destino, que pode travar (a nuvem sem resposta, por
-     * exemplo). Uma chamada dessas não aceita interrupção, então não há como cancelá-la: passado o
-     * limite, ela é abandonada na thread em que está e a tentativa conta como falha. Enquanto
-     * continuar presa, nada mais é gravado naquele destino: quando destravasse, ela poria um
-     * conteúdo antigo por cima do mais novo sem ninguém perceber.
+     * A chamada passa por Binder e não aceita interrupção, então não há como cancelá-la: passado o
+     * limite, ela é abandonada na thread em que está (veja a nota "Limite de tempo não interrompe
+     * chamada a provedor de documentos" em `docs/learning/`). Enquanto continuar presa, nada mais
+     * vai para aquele destino: uma gravação que destravasse poria um conteúdo antigo por cima do
+     * mais novo sem ninguém perceber, e um provedor travado numa chamada costuma travar também na
+     * seguinte, que prenderia o [writeLock] e todo backup depois dela.
      */
-    private suspend fun writeVerified(destination: Uri, bytes: ByteArray): Boolean {
-        if (stuckWrites[destination]?.isActive == true) return false
-        val attempt = scope.async(ioDispatcher) { write(destination, bytes) && readsBackAs(destination, bytes) }
-        val verified = withTimeoutOrNull(writeTimeout) { attempt.await() }
-        if (verified == null) stuckWrites[destination] = attempt else stuckWrites.remove(destination)
-        return verified ?: false
+    private suspend fun <T : Any> withProvider(destination: Uri, call: () -> T?): T? {
+        if (stuckCalls[destination]?.isActive == true) return null
+        val attempt = scope.async(ioDispatcher) { orNull(call) }
+        if (withTimeoutOrNull(writeTimeout) { attempt.join() } == null) {
+            stuckCalls[destination] = attempt
+            return null
+        }
+        stuckCalls.remove(destination)
+        return attempt.await()
     }
 
-    private fun write(destination: Uri, bytes: ByteArray): Boolean = try {
-        val stream = openTruncating(destination)
-        stream?.use { it.write(bytes) }
-        stream != null
-    } catch (_: IOException) {
-        false
-    } catch (_: SecurityException) {
-        // Permissão revogada pelo usuário ou pelo provedor.
-        false
-    } catch (_: IllegalArgumentException) {
-        false
-    } catch (_: UnsupportedOperationException) {
-        false
+    /** Grava [bytes] em [destination] e confere relendo, com o limite de [withProvider]. */
+    private suspend fun writeVerified(destination: Uri, bytes: ByteArray): WriteOutcome =
+        withProvider(destination) { write(destination, bytes) } ?: WriteOutcome.UNKNOWN
+
+    private fun write(destination: Uri, bytes: ByteArray): WriteOutcome {
+        // Recusa ao abrir (permissão revogada, documento que sumiu, provedor com defeito): o
+        // conteúdo do documento não foi tocado.
+        val stream = orNull { openTruncating(destination) } ?: return WriteOutcome.UNTOUCHED
+        orNull { stream.use { it.write(bytes) } } ?: return WriteOutcome.DAMAGED
+        return if (readsBackAs(destination, bytes)) WriteOutcome.VERIFIED else WriteOutcome.DAMAGED
     }
 
     /**
@@ -328,33 +367,64 @@ class BackupManager(
         documents.openOutput(destination, "w")
     }
 
-    /** Lê só um byte além do esperado: o bastante para notar um documento maior do que devia. */
-    private fun readsBackAs(destination: Uri, bytes: ByteArray): Boolean = try {
-        val read = documents.openInput(destination)?.use { readAtMost(it, limit = bytes.size + 1) }
-        read == null || read.contentEquals(bytes)
-    } catch (_: FileNotFoundException) {
-        // O documento não existe: não é o provedor que não deixa reler, é que nada ficou gravado.
-        false
-    } catch (_: IOException) {
-        true
-    } catch (_: SecurityException) {
-        true
-    } catch (_: IllegalArgumentException) {
-        true
-    } catch (_: UnsupportedOperationException) {
-        true
+    /**
+     * Relê e compara, lendo só um byte além do esperado: o bastante para notar um documento maior do
+     * que devia.
+     *
+     * Só a recusa ao ABRIR para leitura conta como "o provedor não deixa reler" e vale como gravado
+     * sem conferência, porque limitação do provedor não pode virar alarme falso:
+     * `SecurityException` (a permissão concedida não inclui leitura), `UnsupportedOperationException`
+     * e `IllegalArgumentException` (o provedor ou o `ContentResolver` não aceita ler). Nenhum byte
+     * foi lido nesses casos. Todo o resto é falha: `FileNotFoundException` (nada ficou gravado),
+     * fluxo nulo (o provedor caiu) e qualquer erro no meio da leitura, que pode estar escondendo
+     * justamente uma gravação pela metade.
+     */
+    private fun readsBackAs(destination: Uri, bytes: ByteArray): Boolean {
+        val input = try {
+            documents.openInput(destination)
+        } catch (_: SecurityException) {
+            return true
+        } catch (_: UnsupportedOperationException) {
+            return true
+        } catch (_: IllegalArgumentException) {
+            return true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return false
+        } ?: return false
+        val read = orNull { input.use { readAtMost(it, limit = bytes.size + 1) } } ?: return false
+        return read.contentEquals(bytes)
     }
 
-    private fun releaseAccess(uri: Uri) {
-        documents.releasePersistentAccess(uri)
+    /** `true` se o documento não tem nenhum byte; `null` se não deu para abrir. */
+    private fun isEmpty(uri: Uri): Boolean? = documents.openInput(uri)?.use { it.read() < 0 }
+
+    private suspend fun releaseAccess(uri: Uri) {
+        withContext(ioDispatcher) { orNull { documents.releasePersistentAccess(uri) } }
     }
 
     private fun shareFolder() = File(context.cacheDir, SHARE_FOLDER)
 
+    /** Resultado de gravar e conferir; decide o que fazer com o documento quando não deu certo. */
+    private enum class WriteOutcome {
+        /** Relido igual ao cofre, ou o provedor não deixa reler. */
+        VERIFIED,
+
+        /** Recusado antes de abrir o documento para gravar: o conteúdo dele está como estava. */
+        UNTOUCHED,
+
+        /** O documento foi aberto para gravar e a tentativa falhou: pode ter ficado pela metade. */
+        DAMAGED,
+
+        /** Passou do limite, ou o destino ainda tem uma chamada presa: não se sabe o que ficou lá. */
+        UNKNOWN
+    }
+
     companion object {
         val DEFAULT_AUTO_DELAY: Duration = 2.seconds
 
-        /** Bem acima do que qualquer gravação legítima de um arquivo de poucos kilobytes leva. */
+        /** Bem acima do que qualquer chamada legítima com um arquivo de poucos kilobytes leva. */
         val DEFAULT_WRITE_TIMEOUT: Duration = 90.seconds
         const val BACKUP_MIME_TYPE = "application/octet-stream"
 
@@ -376,6 +446,18 @@ class BackupManager(
                     append(HEX[byte.toInt() and 0x0F])
                 }
             }
+        }
+
+        /**
+         * Executa [block]; qualquer erro vira `null`, menos o cancelamento, que continua subindo. É o
+         * que separa "o provedor falhou" (falha registrada e avisada) de "o app caiu".
+         */
+        private inline fun <T> orNull(block: () -> T): T? = try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
         }
 
         private fun readAtMost(input: InputStream, limit: Int): ByteArray {

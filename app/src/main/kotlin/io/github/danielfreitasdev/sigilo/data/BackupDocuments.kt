@@ -18,6 +18,9 @@ import java.io.OutputStream
  * As operações de leitura e gravação lançam como o `ContentResolver`: `IOException` (inclusive
  * `FileNotFoundException`), `SecurityException`, `IllegalArgumentException` ou
  * `UnsupportedOperationException`. Quem decide o que cada falha significa é o [BackupManager].
+ * Um provedor com defeito pode lançar ainda outras (`IllegalStateException` e
+ * `NullPointerException` atravessam o Binder com o mesmo tipo); o [BackupManager] trata qualquer
+ * uma como falha.
  */
 interface BackupDocuments {
     /** @param mode "wt" (gravar truncando) ou "w". `null` se o provedor não abriu. */
@@ -28,7 +31,7 @@ interface BackupDocuments {
     /** Apaga o documento. Não lança: se não deu, devolve `false`. */
     fun delete(uri: Uri): Boolean
 
-    /** Nome que o provedor mostra para o documento, ou `null` se ele não informar. */
+    /** Nome que o provedor mostra para o documento, ou `null` se ele não informar. Não lança. */
     fun displayName(uri: Uri): String?
 
     /** Guarda a permissão de leitura e escrita para além desta execução do app. */
@@ -50,13 +53,9 @@ class ContentResolverDocuments(context: Context) : BackupDocuments {
     } catch (_: FileNotFoundException) {
         // Já não existe: é o resultado desejado.
         true
-    } catch (_: SecurityException) {
-        false
-    } catch (_: UnsupportedOperationException) {
-        // O provedor não permite apagar.
-        false
-    } catch (_: IllegalArgumentException) {
-        // Não é um documento que este app possa apagar.
+    } catch (_: RuntimeException) {
+        // Sem permissão, provedor que não permite apagar, documento que este app não pode apagar,
+        // ou o que mais um provedor alheio lançar.
         false
     }
 
@@ -65,11 +64,9 @@ class ContentResolverDocuments(context: Context) : BackupDocuments {
             val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
             if (column >= 0 && cursor.moveToFirst()) cursor.getString(column) else null
         }
-    } catch (_: SecurityException) {
-        null
-    } catch (_: IllegalArgumentException) {
-        null
-    } catch (_: UnsupportedOperationException) {
+    } catch (_: RuntimeException) {
+        // O nome é só para mostrar: a falha de um provedor alheio (inclusive um cursor com defeito,
+        // que lança SQLiteException ou IllegalStateException) não pode derrubar quem pergunta.
         null
     }
 
@@ -78,7 +75,7 @@ class ContentResolverDocuments(context: Context) : BackupDocuments {
     override fun releasePersistentAccess(uri: Uri) {
         try {
             resolver.releasePersistableUriPermission(uri, READ_WRITE)
-        } catch (_: SecurityException) {
+        } catch (_: RuntimeException) {
             // Não havia permissão guardada (o usuário já a revogou, por exemplo): nada a devolver.
         }
     }
