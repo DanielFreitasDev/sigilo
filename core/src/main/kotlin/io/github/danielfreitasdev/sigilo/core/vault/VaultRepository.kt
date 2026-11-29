@@ -25,10 +25,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
 
 /** Uma alteração chegou depois de o cofre trancar (ex.: o bloqueio automático disparou no meio). */
 class VaultLockedException : IllegalStateException("o cofre está trancado")
@@ -97,10 +93,6 @@ class VaultRepository(
 ) {
     private class Session(val header: VaultHeader, val vaultKey: ByteArray, val content: VaultContent)
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
     private val mutex = Mutex()
     private var session: Session? = null
 
@@ -256,7 +248,7 @@ class VaultRepository(
     suspend fun exportBackup(): ByteArray = withContext(dispatcher) {
         mutex.withLock {
             val open = session ?: throw VaultLockedException()
-            VaultFile.seal(open.header, open.vaultKey, encode(open.content), random)
+            seal(open)
         }
     }
 
@@ -270,7 +262,7 @@ class VaultRepository(
                 val parsed = VaultFile.parse(backup)
                 val vaultKey = VaultFile.unwrapKey(parsed.header, password, argon2)
                 val content = try {
-                    decode(VaultFile.openPayload(parsed, vaultKey))
+                    VaultContentCodec.decode(VaultFile.openPayload(parsed, vaultKey))
                 } catch (e: Exception) {
                     vaultKey.fill(0)
                     throw e
@@ -359,7 +351,7 @@ class VaultRepository(
             return OpenAttempt.Rejected(UnlockResult.WrongPassword)
         }
         return try {
-            OpenAttempt.Opened(Session(parsed.header, vaultKey, decode(VaultFile.openPayload(parsed, vaultKey))), file)
+            OpenAttempt.Opened(Session(parsed.header, vaultKey, VaultContentCodec.decode(VaultFile.openPayload(parsed, vaultKey))), file)
         } catch (_: VaultIntegrityException) {
             vaultKey.fill(0)
             // Com a senha, a chave saiu do próprio cabeçalho: se o conteúdo não abre, está corrompido.
@@ -374,6 +366,10 @@ class VaultRepository(
         } catch (_: InvalidVaultFileException) {
             vaultKey.fill(0)
             OpenAttempt.Unreadable
+        } catch (e: Throwable) {
+            // Erro que ninguém previu (falta de memória, por exemplo): a chave não fica para trás.
+            vaultKey.fill(0)
+            throw e
         }
     }
 
@@ -429,7 +425,7 @@ class VaultRepository(
      * a próxima alteração regravar o cofre com a senha mestra anterior.
      */
     private fun persist(next: Session, previous: PreviousVersion = PreviousVersion.KEEP) {
-        val sealed = VaultFile.seal(next.header, next.vaultKey, encode(next.content), random)
+        val sealed = seal(next)
         try {
             storage.write(sealed, previous)
         } catch (e: Exception) {
@@ -451,35 +447,13 @@ class VaultRepository(
         }
     }
 
-    private fun encode(content: VaultContent): ByteArray =
-        json.encodeToString(VaultContent.serializer(), content).toByteArray(Charsets.UTF_8)
-
-    /**
-     * Lê o conteúdo já decifrado (portanto autêntico). Confere a versão antes de decodificar: os
-     * campos desconhecidos são ignorados, então uma versão mais nova perderia em silêncio, na
-     * próxima gravação, tudo o que só ela conhece.
-     */
-    private fun decode(payload: ByteArray): VaultContent {
-        val content = try {
-            val tree = json.parseToJsonElement(payload.toString(Charsets.UTF_8)) as? JsonObject
-                ?: throw InvalidVaultFileException("conteúdo ilegível: não é um objeto")
-            val version = when (val field = tree["schemaVersion"]) {
-                null -> VaultContent.SCHEMA_VERSION
-                is JsonPrimitive -> field.intOrNull ?: throw InvalidVaultFileException("versão do conteúdo inválida")
-                else -> throw InvalidVaultFileException("versão do conteúdo inválida")
-            }
-            if (version > VaultContent.SCHEMA_VERSION) {
-                throw UnsupportedVaultVersionException("versão do conteúdo mais nova: $version")
-            }
-            json.decodeFromJsonElement(VaultContent.serializer(), tree)
-        } catch (e: IllegalArgumentException) {
-            // Inclui a SerializationException: JSON malformado ou campo com tipo inesperado.
-            throw InvalidVaultFileException("conteúdo ilegível: ${e.javaClass.simpleName}")
+    /** O arquivo completo de [session]. Os bytes do conteúdo em claro são zerados assim que cifrados. */
+    private fun seal(session: Session): ByteArray {
+        val plain = VaultContentCodec.encode(session.content)
+        try {
+            return VaultFile.seal(session.header, session.vaultKey, plain, random)
+        } finally {
+            plain.fill(0)
         }
-        // Dois itens com o mesmo id só existem em arquivo fabricado, e editar um alteraria os dois.
-        if (content.entries.distinctBy { it.id }.size != content.entries.size) {
-            throw InvalidVaultFileException("itens com identificador repetido")
-        }
-        return content
     }
 }
