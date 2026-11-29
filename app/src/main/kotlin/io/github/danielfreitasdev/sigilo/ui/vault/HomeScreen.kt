@@ -182,7 +182,7 @@ fun HomeScreen(username: String, onOpen: (String) -> Unit, onCreate: () -> Unit,
                     else -> {
                         if (state.needAttention.isNotEmpty()) {
                             item(key = "titulo-atencao") { SectionLabel(stringResource(R.string.home_section_attention)) }
-                            itemsIndexed(state.needAttention, key = { _, item -> item.entry.id }) { index, item ->
+                            itemsIndexed(state.needAttention, key = { _, item -> entryKey(item.entry.id) }) { index, item ->
                                 EntryRow(item, SegmentPosition.of(index, state.needAttention.size), Modifier.animateItem(), onOpen) {
                                     copy(passwordLabel, item.entry.password)
                                 }
@@ -194,7 +194,7 @@ fun HomeScreen(username: String, onOpen: (String) -> Unit, onCreate: () -> Unit,
                             } else {
                                 item(key = "respiro") { Spacer(Modifier.height(10.dp)) }
                             }
-                            itemsIndexed(state.others, key = { _, item -> item.entry.id }) { index, item ->
+                            itemsIndexed(state.others, key = { _, item -> entryKey(item.entry.id) }) { index, item ->
                                 EntryRow(item, SegmentPosition.of(index, state.others.size), Modifier.animateItem(), onOpen) {
                                     copy(passwordLabel, item.entry.password)
                                 }
@@ -397,3 +397,10 @@ private fun EmptyVault(onCreate: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/**
+ * Chave de um item na lista. O prefixo separa os identificadores dos itens das chaves fixas da
+ * própria tela ("vazio", "respiro"...): um item cujo identificador fosse igual a uma delas (o que só
+ * um arquivo fabricado traz) derrubava a tela a cada abertura do cofre.
+ */
+private fun entryKey(id: String) = "item:$id"
