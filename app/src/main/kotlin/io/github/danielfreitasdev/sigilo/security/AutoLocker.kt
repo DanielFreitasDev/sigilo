@@ -1,6 +1,7 @@
 package io.github.danielfreitasdev.sigilo.security
 
 import io.github.danielfreitasdev.sigilo.core.vault.VaultRepository
+import io.github.danielfreitasdev.sigilo.data.MonotonicClock
 import io.github.danielfreitasdev.sigilo.data.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -11,29 +12,82 @@ import kotlinx.coroutines.launch
  * Tranca o cofre quando o app fica em segundo plano além do tempo configurado, e na hora quando
  * a tela do aparelho apaga. Trancar zera a chave em memória, então o tempo de exposição de um
  * cofre aberto e esquecido é limitado.
+ *
+ * O prazo é conferido de dois jeitos. O temporizador em memória é preciso enquanto o processo está
+ * acordado, mas o relógio dele para no sono profundo do aparelho e some se o Android congelar ou
+ * encerrar o processo. Por isso a volta ao primeiro plano também mede, pelo relógio monotônico
+ * (que conta o tempo dormindo), quanto o app ficou fora, e tranca antes de qualquer tela voltar.
+ *
+ * [isScreenOn] diz se a tela está acesa agora (no app, `PowerManager.isInteractive`).
  */
-class AutoLocker(private val vault: VaultRepository, private val settings: SettingsRepository, private val scope: CoroutineScope) {
-    private var pending: Job? = null
+class AutoLocker(
+    private val vault: VaultRepository,
+    private val settings: SettingsRepository,
+    private val scope: CoroutineScope,
+    private val clock: MonotonicClock,
+    private val isScreenOn: () -> Boolean
+) {
+    /**
+     * Só o temporizador do segundo plano. O pedido de trancar nunca fica aqui: se ele estiver
+     * esperando uma operação longa do cofre, cancelá-lo deixaria o cofre aberto.
+     */
+    private var timer: Job? = null
+
+    private var backgroundedAt: Moment? = null
+
+    /** Prazo lido das preferências na última ida ao segundo plano; nulo enquanto não foi lido. */
+    private var lockAfterMillis: Long? = null
 
     fun onAppBackgrounded() {
-        pending?.cancel()
-        pending = scope.launch {
-            delay(settings.current().autoLockSeconds * 1000L)
-            vault.lock()
+        backgroundedAt = Moment(clock.elapsedMillis(), clock.bootCount())
+        lockAfterMillis = null
+        timer?.cancel()
+        // Apertar o botão de ligar com o app aberto: a tela já apagou quando o processo sai do
+        // primeiro plano. Tranca aqui, sem depender do aviso de tela apagada, que o Android 14+
+        // pode atrasar para processos congelados.
+        if (!isScreenOn()) {
+            timer = null
+            lockNow()
+            return
+        }
+        timer = scope.launch {
+            val millis = settings.current().autoLockSeconds * 1000L
+            lockAfterMillis = millis
+            delay(millis)
+            lockNow()
         }
     }
 
     fun onAppForegrounded() {
-        pending?.cancel()
-        pending = null
+        timer?.cancel()
+        timer = null
+        val since = backgroundedAt ?: return
+        backgroundedAt = null
+        val millis = lockAfterMillis
+        if (millis != null) {
+            // Caminho comum: decide na hora, ainda dentro do onStart, antes de a tela ser desenhada.
+            if (since.expired(millis)) lockNow()
+        } else {
+            // A volta chegou antes de o prazo ser lido das preferências.
+            scope.launch { if (since.expired(settings.current().autoLockSeconds * 1000L)) vault.lock() }
+        }
     }
 
     fun onScreenOff() {
         lockNow()
     }
 
+    /** Tranca assim que a operação em andamento no cofre terminar. Nenhum evento cancela isso. */
     fun lockNow() {
-        pending?.cancel()
-        pending = scope.launch { vault.lock() }
+        scope.launch { vault.lock() }
+    }
+
+    private inner class Moment(val elapsedMillis: Long, val bootCount: Int) {
+        /** Numa reinicialização o relógio recomeça do zero e não dá para medir: conta como vencido. */
+        fun expired(lockAfterMillis: Long): Boolean {
+            val now = clock.elapsedMillis()
+            if (clock.bootCount() != bootCount || now < elapsedMillis) return true
+            return now - elapsedMillis >= lockAfterMillis
+        }
     }
 }

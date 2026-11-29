@@ -1,6 +1,9 @@
 package io.github.danielfreitasdev.sigilo.testing
 
 import android.app.Activity
+import io.github.danielfreitasdev.sigilo.core.crypto.Argon2idFunction
+import io.github.danielfreitasdev.sigilo.core.crypto.BouncyCastleArgon2id
+import io.github.danielfreitasdev.sigilo.core.crypto.KdfParams
 import io.github.danielfreitasdev.sigilo.data.BiometricBlob
 import io.github.danielfreitasdev.sigilo.data.MonotonicClock
 import io.github.danielfreitasdev.sigilo.data.SettingsRepository
@@ -12,6 +15,8 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** Relógio que o teste adianta à mão. */
 class MutableClock(var now: Instant = Instant.parse("2026-11-29T12:00:00Z")) : Clock() {
@@ -27,6 +32,33 @@ class MutableClock(var now: Instant = Instant.parse("2026-11-29T12:00:00Z")) : C
 class FakeMonotonicClock(var elapsed: Long = 1_000_000, var boot: Int = 7) : MonotonicClock {
     override fun elapsedMillis() = elapsed
     override fun bootCount() = boot
+}
+
+/**
+ * Argon2id que, depois de [hold], segura a próxima derivação até [release]. Simula uma operação
+ * longa do cofre (desbloqueio, troca de senha mestra) segurando a exclusão mútua do repositório.
+ */
+class GatedArgon2id(private val real: Argon2idFunction = BouncyCastleArgon2id) : Argon2idFunction {
+    @Volatile private var gate: CountDownLatch? = null
+    private val entered = CountDownLatch(1)
+
+    fun hold() {
+        gate = CountDownLatch(1)
+    }
+
+    /** Espera (de verdade, não no tempo virtual) a operação chegar ao Argon2id. */
+    fun awaitHeld() = check(entered.await(10, TimeUnit.SECONDS)) { "a operação não chegou ao Argon2id" }
+
+    fun release() = gate?.countDown()
+
+    override fun hash(password: ByteArray, salt: ByteArray, params: KdfParams, outputBytes: Int): ByteArray {
+        gate?.let { held ->
+            entered.countDown()
+            check(held.await(10, TimeUnit.SECONDS)) { "o teste não liberou a operação" }
+            gate = null
+        }
+        return real.hash(password, salt, params, outputBytes)
+    }
 }
 
 /**

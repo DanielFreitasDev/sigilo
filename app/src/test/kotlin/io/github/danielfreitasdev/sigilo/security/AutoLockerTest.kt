@@ -6,9 +6,14 @@ import io.github.danielfreitasdev.sigilo.core.vault.VaultRepository
 import io.github.danielfreitasdev.sigilo.core.vault.VaultState
 import io.github.danielfreitasdev.sigilo.core.vault.VaultStorage
 import io.github.danielfreitasdev.sigilo.data.SettingsRepository
+import io.github.danielfreitasdev.sigilo.testing.FakeMonotonicClock
+import io.github.danielfreitasdev.sigilo.testing.GatedArgon2id
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -25,6 +30,8 @@ class AutoLockerTest {
 
     private val scope = TestScope()
     private val dispatcher = StandardTestDispatcher(scope.testScheduler)
+    private val clock = FakeMonotonicClock()
+    private var screenOn = true
     private val settings by lazy {
         SettingsRepository(PreferenceDataStoreFactory.create(scope = scope.backgroundScope) { folder.root.resolve("s.preferences_pb") })
     }
@@ -35,7 +42,7 @@ class AutoLockerTest {
             kdfParams = KdfParams(KdfParams.MIN_MEMORY_KIB, 1, 1)
         )
     }
-    private val locker by lazy { AutoLocker(vault, settings, scope.backgroundScope) }
+    private val locker by lazy { AutoLocker(vault, settings, scope.backgroundScope, clock) { screenOn } }
 
     private suspend fun openVault() {
         vault.create("senha mestra do teste".toCharArray())
@@ -64,6 +71,7 @@ class AutoLockerTest {
 
         locker.onAppBackgrounded()
         advanceTimeBy(30_000)
+        clock.elapsed += 30_000
         locker.onAppForegrounded()
         advanceTimeBy(120_000)
         runCurrent()
@@ -91,5 +99,109 @@ class AutoLockerTest {
         runCurrent()
 
         assertEquals(VaultState.Locked, vault.state.value)
+    }
+
+    @Test
+    fun `sair do app com a tela ja apagada tranca na hora sem esperar o aviso de tela apagada`() = scope.runTest {
+        openVault()
+        settings.setAutoLockSeconds(900)
+        screenOn = false
+
+        locker.onAppBackgrounded()
+        runCurrent()
+
+        assertEquals(VaultState.Locked, vault.state.value)
+    }
+
+    @Test
+    fun `voltar depois do prazo tranca mesmo que o temporizador nao tenha disparado`() = scope.runTest {
+        openVault()
+        settings.setAutoLockSeconds(60)
+        locker.onAppBackgrounded()
+        runCurrent()
+
+        // Sono profundo: o relógio monotônico andou 61 s; o do temporizador, não.
+        clock.elapsed += 61_000
+        locker.onAppForegrounded()
+        runCurrent()
+
+        assertEquals(VaultState.Locked, vault.state.value)
+    }
+
+    @Test
+    fun `voltar antes do prazo pelo relogio monotonico mantem o cofre aberto`() = scope.runTest {
+        openVault()
+        settings.setAutoLockSeconds(60)
+        locker.onAppBackgrounded()
+        runCurrent()
+
+        clock.elapsed += 59_000
+        locker.onAppForegrounded()
+        runCurrent()
+
+        assertIs<VaultState.Unlocked>(vault.state.value)
+    }
+
+    @Test
+    fun `com bloqueio imediato tranca na volta mesmo se o temporizador nunca rodou`() = scope.runTest {
+        openVault()
+        settings.setAutoLockSeconds(0)
+
+        // O processo congelou logo depois de sair: o temporizador não chegou a ler o prazo.
+        locker.onAppBackgrounded()
+        locker.onAppForegrounded()
+        runCurrent()
+
+        assertEquals(VaultState.Locked, vault.state.value)
+    }
+
+    @Test
+    fun `reinicializacao entre a saida e a volta conta como prazo vencido`() = scope.runTest {
+        openVault()
+        settings.setAutoLockSeconds(900)
+        locker.onAppBackgrounded()
+        runCurrent()
+
+        clock.boot += 1
+        clock.elapsed = 5_000
+        locker.onAppForegrounded()
+        runCurrent()
+
+        assertEquals(VaultState.Locked, vault.state.value)
+    }
+
+    @Test
+    fun `pedido de trancar esperando uma operacao longa nao e cancelado pela ida ao segundo plano`() = scope.runTest {
+        val argon2 = GatedArgon2id()
+        val slowVault = VaultRepository(
+            VaultStorage(folder.root.toPath().resolve("lento")),
+            Dispatchers.IO,
+            kdfParams = KdfParams(KdfParams.MIN_MEMORY_KIB, 1, 1),
+            argon2 = argon2
+        )
+        val locker = AutoLocker(slowVault, settings, backgroundScope, clock) { screenOn }
+        slowVault.create("senha mestra do teste".toCharArray())
+        settings.setAutoLockSeconds(60)
+
+        argon2.hold()
+        val change = backgroundScope.async(Dispatchers.IO) {
+            slowVault.changeMasterPassword("senha mestra do teste".toCharArray(), "outra senha mestra".toCharArray())
+        }
+        argon2.awaitHeld()
+
+        // A ordem real ao apertar o botão de ligar: aviso de tela apagada e, logo depois, a saída.
+        locker.onScreenOff()
+        runCurrent()
+        locker.onAppBackgrounded()
+        runCurrent()
+        locker.onAppForegrounded()
+        runCurrent()
+        assertIs<VaultState.Unlocked>(slowVault.state.value)
+
+        argon2.release()
+        assertTrue(change.await())
+        runCurrent()
+
+        assertEquals(VaultState.Locked, slowVault.state.value)
     }
 }

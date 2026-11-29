@@ -19,6 +19,8 @@ class SigiloApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         container.scope.launch { container.vault.initialize() }
+        // Uma limpeza da área de transferência pode ter ficado pendente quando o processo morreu.
+        container.clipboard.clearIfOverdue()
         watchForAutoLock()
     }
 
@@ -27,7 +29,11 @@ class SigiloApp : Application() {
         // "Processo" em primeiro ou segundo plano, e não uma Activity: trocar de tela não conta.
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
-                override fun onStart(owner: LifecycleOwner) = locker.onAppForegrounded()
+                override fun onStart(owner: LifecycleOwner) {
+                    locker.onAppForegrounded()
+                    container.clipboard.clearIfOverdue()
+                }
+
                 override fun onStop(owner: LifecycleOwner) = locker.onAppBackgrounded()
             }
         )

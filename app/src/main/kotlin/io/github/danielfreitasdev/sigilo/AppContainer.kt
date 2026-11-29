@@ -1,6 +1,7 @@
 package io.github.danielfreitasdev.sigilo
 
 import android.content.Context
+import android.os.PowerManager
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.emptyPreferences
@@ -70,10 +71,12 @@ class AppContainer(
     val generator = PasswordGenerator(SecureRandom())
     val strength = StrengthService(scope, backgroundDispatcher)
     val biometrics: BiometricUnlock = biometrics ?: KeystoreBiometricUnlock(appContext, settings)
-    val clipboard = SecureClipboard(appContext, scope)
-    val autoLocker = AutoLocker(vault, settings, scope)
-    val notices = MutableStateFlow<AppNotice?>(null)
     val monotonicClock: MonotonicClock = monotonicClock ?: AndroidMonotonicClock(appContext)
+    val clipboard = SecureClipboard(appContext, scope, this.monotonicClock)
+    val autoLocker = AutoLocker(vault, settings, scope, this.monotonicClock) {
+        appContext.getSystemService(PowerManager::class.java)?.isInteractive ?: true
+    }
+    val notices = MutableStateFlow<AppNotice?>(null)
     val backupExport = BackupExport(appContext, scope, notices)
 
     fun close() = scope.cancel()

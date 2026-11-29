@@ -36,6 +36,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Alarme de reserva da limpeza da área de transferência. Só o próprio app o aciona. -->
+        <receiver
+            android:name=".security.ClipboardClearReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>
