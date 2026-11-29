@@ -28,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -162,8 +163,9 @@ fun EntryDetailScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onChan
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                // O selo do item em destaque, girando devagar: é o "rosto" desta senha.
-                EntrySigil(current.title, size = 112.dp, turning = true)
+                // O selo do item em destaque: é o "rosto" desta senha. Ele se assenta ao abrir a
+                // tela e para: uma animação sem fim manteria a tela sendo redesenhada o tempo todo.
+                EntrySigil(current.title, size = 112.dp, settles = true)
                 Text(
                     text = current.title,
                     style = MaterialTheme.typography.headlineMedium,
@@ -233,12 +235,16 @@ fun EntryDetailScreen(id: String, onBack: () -> Unit, onEdit: () -> Unit, onChan
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
                     current.history.forEachIndexed { index, record ->
-                        HistoryRow(
-                            record = record,
-                            position = SegmentPosition.of(index, current.history.size),
-                            onCopy = copy,
-                            onDelete = { historyToDelete = index }
-                        )
+                        // A chave prende o estado "revelado" ao registro. Pela posição, apagar uma
+                        // senha do meio da lista deixaria a de baixo aparecer em claro sem pedido.
+                        key(record) {
+                            HistoryRow(
+                                record = record,
+                                position = SegmentPosition.of(index, current.history.size),
+                                onCopy = copy,
+                                onDelete = { historyToDelete = index }
+                            )
+                        }
                     }
                 }
             }

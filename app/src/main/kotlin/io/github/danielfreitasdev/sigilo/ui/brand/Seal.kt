@@ -1,6 +1,8 @@
 package io.github.danielfreitasdev.sigilo.ui.brand
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
@@ -203,14 +205,19 @@ private fun DrawScope.drawKeyhole(center: Offset, sealRadius: Float, color: Colo
  * Substitui o avatar colorido: cada item fica reconhecível pelo desenho, e a tela continua com uma
  * cor só.
  *
- * @param turning gira as duas faixas devagar, em sentidos opostos. Só no destaque da tela do item.
+ * @param settles ao aparecer, as duas faixas giram em sentidos opostos até se assentarem, como um
+ * segredo de cofre parando no lugar. Só no destaque da tela do item.
  */
 @Composable
-fun EntrySigil(title: String, modifier: Modifier = Modifier, size: Dp = 46.dp, turning: Boolean = false) {
+fun EntrySigil(title: String, modifier: Modifier = Modifier, size: Dp = 46.dp, settles: Boolean = false) {
     val name = title.trim()
     val sigil = remember(name) { Sigil.of(name) }
     val line = MaterialTheme.colorScheme.primary
     val detail = if (size >= 72.dp) 24 else 14
+    val turn = remember { Animatable(if (settles) 1f else 0f) }
+    if (settles) {
+        LaunchedEffect(Unit) { turn.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = 55f)) }
+    }
     Box(
         modifier = modifier
             .size(size)
@@ -220,14 +227,8 @@ fun EntrySigil(title: String, modifier: Modifier = Modifier, size: Dp = 46.dp, t
             .clearAndSetSemantics { },
         contentAlignment = Alignment.Center
     ) {
-        if (turning) {
-            val spin = rememberSpin()
-            SigilBand(sigil.outer, line, detail) { spin.floatValue * 1.2f }
-            SigilBand(sigil.inner, line.copy(alpha = 0.72f), detail) { -spin.floatValue * 2f }
-        } else {
-            SigilBand(sigil.outer, line, detail) { 0f }
-            SigilBand(sigil.inner, line.copy(alpha = 0.72f), detail) { 0f }
-        }
+        SigilBand(sigil.outer, line, detail) { -SETTLE_DEGREES * turn.value }
+        SigilBand(sigil.inner, line.copy(alpha = 0.72f), detail) { SETTLE_DEGREES * 1.6f * turn.value }
         Text(
             text = name.firstOrNull()?.uppercase() ?: "?",
             color = MaterialTheme.colorScheme.onSurface,
@@ -237,6 +238,8 @@ fun EntrySigil(title: String, modifier: Modifier = Modifier, size: Dp = 46.dp, t
         )
     }
 }
+
+private const val SETTLE_DEGREES = 70f
 
 @Composable
 private fun SigilBand(band: GuillocheBand, color: Color, stepsPerLobe: Int, degrees: () -> Float) {
