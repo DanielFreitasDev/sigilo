@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -50,7 +51,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -81,6 +85,7 @@ import io.github.danielfreitasdev.sigilo.ui.vault.ChangePasswordScreen
 import io.github.danielfreitasdev.sigilo.ui.vault.EntryDetailScreen
 import io.github.danielfreitasdev.sigilo.ui.vault.EntryEditorScreen
 import io.github.danielfreitasdev.sigilo.ui.vault.HomeScreen
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -151,21 +156,18 @@ fun MainScreen() {
     var shownTab by remember { mutableIntStateOf(0) }
     if (onTab) shownTab = tabIndex
 
-    val notice by container.notices.collectAsStateWithLifecycle()
-    LaunchedEffect(notice) {
-        val message = when (notice) {
-            AppNotice.RECOVERED_FROM_PREVIOUS_VERSION -> R.string.notice_recovered
-            AppNotice.BACKUP_SAVED -> R.string.backup_saved
-            AppNotice.BACKUP_FAILED -> R.string.backup_failed
-            AppNotice.STORAGE_FAILED -> R.string.error_storage
-            AppNotice.AUTO_BACKUP_ENABLED -> R.string.auto_backup_enabled
-            AppNotice.AUTO_BACKUP_SETUP_FAILED -> R.string.auto_backup_setup_failed
-            AppNotice.AUTO_BACKUP_FAILED -> R.string.auto_backup_failed
-            AppNotice.RESTORE_NEEDS_EMPTY_APP -> R.string.restore_needs_empty_app
-            null -> return@LaunchedEffect
+    // Os avisos do app (backup salvo, falha de gravação...) viram mensagem no rodapé. O aviso só é
+    // dado por visto DEPOIS de exibido: apagá-lo antes cancelava este mesmo efeito, e a mensagem
+    // sumia sem aparecer. Só com a tela à vista, para um aviso não passar enquanto o dono está em
+    // outro app (no seletor de arquivos, por exemplo).
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            container.notices.filterNotNull().collect { notice ->
+                snackbar.showSnackbar(resources.getString(notice.message()), duration = notice.duration())
+                container.notices.compareAndSet(notice, null)
+            }
         }
-        container.notices.value = null
-        snackbar.showSnackbar(resources.getString(message))
     }
 
     CompositionLocalProvider(LocalSnackbar provides snackbar) {
@@ -282,6 +284,23 @@ fun MainScreen() {
 
         if (settings.biometricOfferPending) BiometricOffer()
     }
+}
+
+private fun AppNotice.message(): Int = when (this) {
+    AppNotice.RECOVERED_FROM_PREVIOUS_VERSION -> R.string.notice_recovered
+    AppNotice.BACKUP_SAVED -> R.string.backup_saved
+    AppNotice.BACKUP_FAILED -> R.string.backup_failed
+    AppNotice.STORAGE_FAILED -> R.string.error_storage
+    AppNotice.AUTO_BACKUP_ENABLED -> R.string.auto_backup_enabled
+    AppNotice.AUTO_BACKUP_SETUP_FAILED -> R.string.auto_backup_setup_failed
+    AppNotice.AUTO_BACKUP_FAILED -> R.string.auto_backup_failed
+    AppNotice.RESTORE_NEEDS_EMPTY_APP -> R.string.restore_needs_empty_app
+}
+
+/** Uma falha fica mais tempo na tela que uma confirmação: ela pede uma atitude. */
+private fun AppNotice.duration(): SnackbarDuration = when (this) {
+    AppNotice.BACKUP_SAVED, AppNotice.AUTO_BACKUP_ENABLED -> SnackbarDuration.Short
+    else -> SnackbarDuration.Long
 }
 
 /** Avisa a tela de que a navegação flutuante está por cima dela, para reservar o espaço no pé. */
