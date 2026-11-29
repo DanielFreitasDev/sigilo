@@ -12,6 +12,8 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,13 +28,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -68,6 +69,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -75,6 +77,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.danielfreitasdev.sigilo.R
 import io.github.danielfreitasdev.sigilo.ui.theme.LocalSigiloColors
+import kotlin.math.abs
 
 /** Margem lateral das telas. */
 val ScreenPadding: Dp = 20.dp
@@ -109,14 +112,18 @@ fun FloatingScaffold(
     val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val background = MaterialTheme.colorScheme.background
 
-    Box(modifier.fillMaxSize()) {
+    // O teclado encolhe a moldura inteira: a área de rolagem termina acima dele, e é isso que faz
+    // o campo em foco ser trazido para a vista em vez de ficar escondido atrás das teclas.
+    Box(modifier.fillMaxSize().imePadding()) {
+        val topInset = statusBar + if (onBack != null) TopChromeHeight else 12.dp
+        val bottomInset = if (dock != null) dockHeight + 16.dp else navigationBar + LocalBottomChrome.current + 24.dp
+        // O conteúdo passa por baixo do vidro, então a área de rolagem é maior que a faixa livre da
+        // tela. Sem isto, "trazer o campo em foco para a vista" o deixaria atrás da faixa do pé.
+        val bringIntoView = with(density) { remember(topInset, bottomInset) { BetweenChrome(topInset.toPx(), bottomInset.toPx()) } }
         Box(Modifier.fillMaxSize().hazeSource(haze)) {
-            content(
-                PaddingValues(
-                    top = statusBar + if (onBack != null) TopChromeHeight else 12.dp,
-                    bottom = if (dock != null) dockHeight + 16.dp else navigationBar + LocalBottomChrome.current + 24.dp
-                )
-            )
+            CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) {
+                content(PaddingValues(top = topInset, bottom = bottomInset))
+            }
         }
         // Véu no alto: a faixa da barra de status fica praticamente opaca (relógio e ícones do
         // sistema precisam continuar legíveis) e o conteúdo some suavemente logo abaixo dela.
@@ -157,11 +164,33 @@ fun FloatingScaffold(
                         .fillMaxWidth()
                         .onSizeChanged { dockHeight = with(density) { it.height.toDp() } }
                         .glass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                        // Sobe junto com o teclado: a ação principal continua à vista enquanto se digita.
-                        .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                        // Com o teclado aberto, a moldura já terminou acima dele e a faixa sobe junto:
+                        // a ação principal continua à vista enquanto se digita.
+                        .windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(horizontal = ScreenPadding, vertical = 14.dp)
                 ) { dock() }
             }
+        }
+    }
+}
+
+/**
+ * Onde um item deve parar ao ser trazido para a vista: na faixa livre entre as barras flutuantes,
+ * e não em qualquer ponto da área de rolagem (parte dela fica atrás do vidro).
+ */
+private class BetweenChrome(private val top: Float, private val bottom: Float) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val aboveFreeArea = offset - top
+        val belowFreeArea = offset + size - (containerSize - bottom)
+        return when {
+            // Já está inteiro na faixa livre, ou é maior que ela: não mexe.
+            aboveFreeArea >= 0 && belowFreeArea <= 0 -> 0f
+
+            aboveFreeArea < 0 && belowFreeArea > 0 -> 0f
+
+            abs(aboveFreeArea) < abs(belowFreeArea) -> aboveFreeArea
+
+            else -> belowFreeArea
         }
     }
 }
@@ -176,7 +205,7 @@ fun GlassIconButton(
     tint: Color = MaterialTheme.colorScheme.onSurface
 ) {
     Box(
-        modifier = modifier.size(44.dp).glass(CircleShape).clickable(role = Role.Button, onClick = onClick),
+        modifier = modifier.size(48.dp).glass(CircleShape).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(22.dp))
@@ -280,7 +309,27 @@ fun FloatingNavBar(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, m
     // Enquanto o botão sai de cena, ele continua mostrando a ação que tinha.
     var shownAction by remember { mutableStateOf(action) }
     if (action != null) shownAction = action
+    // A cápsula tem altura fixa. Com a fonte do sistema muito ampliada os rótulos seriam cortados;
+    // aqui eles crescem só até 1,3 vez (o ícone ao lado já diz qual é a aba).
+    val density = LocalDensity.current
+    val capped = remember(density) { Density(density.density, density.fontScale.coerceAtMost(1.3f)) }
 
+    CompositionLocalProvider(LocalDensity provides capped) {
+        FloatingNavBarContent(tabs, selected, onSelect, modifier, action, shownAction, background)
+    }
+}
+
+@Composable
+private fun FloatingNavBarContent(
+    tabs: List<NavTab>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier,
+    action: NavAction?,
+    shownAction: NavAction?,
+    background: Color
+) {
+    val scheme = MaterialTheme.colorScheme
     Box(
         modifier
             .fillMaxWidth()
