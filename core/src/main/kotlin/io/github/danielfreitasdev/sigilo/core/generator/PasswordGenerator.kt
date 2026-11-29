@@ -40,7 +40,10 @@ data class WordPasswordSpec(
     val uppercase: Boolean = true,
     val digits: Boolean = true,
     val symbols: Boolean = true
-)
+) {
+    // A palavra costuma ser pessoal (nome de filho, de bicho) e vira parte da senha: fora de log.
+    override fun toString(): String = "WordPasswordSpec(difficulty=$difficulty, uppercase=$uppercase, digits=$digits, symbols=$symbols)"
+}
 
 /**
  * Gera sugestões de senha.
@@ -78,10 +81,15 @@ class PasswordGenerator(private val random: Random) {
      * essas substituições. A força de verdade vem do trecho aleatório, que cresce com a
      * dificuldade.
      *
+     * Opção desligada vale também para a própria palavra: sem números, os dígitos que o usuário
+     * digitou ("Rua123") saem; sem maiúsculas, a palavra vai toda para minúsculas. Símbolos nunca
+     * vêm da palavra, porque a limpeza só deixa letras e números.
+     *
      * @return a senha, ou `null` se a palavra não tiver nenhuma letra ou número aproveitável.
      */
     fun fromWord(spec: WordPasswordSpec): String? {
-        val base = sanitizeWord(spec.word, capitalizeWords = spec.uppercase)
+        val cleaned = sanitizeWord(spec.word, capitalizeWords = spec.uppercase)
+        val base = if (spec.digits) cleaned else cleaned.filterNot(Char::isDigit)
         if (base.isEmpty()) return null
         val rule = WordRule.of(spec.difficulty)
         val disguised = disguise(base, spec, rule)

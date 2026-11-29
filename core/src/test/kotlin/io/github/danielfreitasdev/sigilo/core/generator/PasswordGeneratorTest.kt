@@ -185,6 +185,59 @@ class PasswordGeneratorTest {
     }
 
     @Test
+    fun `tipo desligado nao aparece nem quando vem da propria palavra`() {
+        val words = listOf("Rua123", "2024", "sis", "Daniel")
+        val switches = listOf(false, true)
+        for (seed in 1L..40L) {
+            val generator = PasswordGenerator(Random(seed))
+            for (word in words) {
+                for (difficulty in Difficulty.entries) {
+                    for (uppercase in switches) {
+                        for (digits in switches) {
+                            for (symbols in switches) {
+                                val spec = WordPasswordSpec(word, difficulty, uppercase, digits, symbols)
+                                val password = generator.fromWord(spec)
+                                val label = "$word $spec semente $seed: $password"
+                                if (word == "2024" && !digits) {
+                                    // Sem números não sobra nada da palavra: mesmo resultado de palavra vazia.
+                                    assertNull(password, label)
+                                    continue
+                                }
+                                assertNotNull(password, label)
+                                if (!uppercase) assertFalse(password.any(Char::isUpperCase), label)
+                                if (!digits) assertFalse(password.any(Char::isDigit), label)
+                                if (!symbols) assertTrue(password.all(Char::isLetterOrDigit), label)
+                                assertTrue(password.all { it.isLetterOrDigit() || it in PasswordGenerator.SYMBOLS }, label)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `com simbolos e sem numeros os trocadilhos de Daniel sao so arroba e exclamacao`() = forManySeeds { generator ->
+        for (difficulty in Difficulty.entries) {
+            val spec = WordPasswordSpec("Daniel", difficulty, digits = false, symbols = true)
+            val password = assertNotNull(generator.fromWord(spec))
+
+            // A palavra aparece com cada letra igual ou trocada pelo único trocadilho sem número dela.
+            val disguised = Regex("[dD][aA@][nN][iI!][eE][lL]").findAll(password).map { it.value }.toList()
+            assertTrue(disguised.any { '@' in it || '!' in it }, "$difficulty: $password")
+            assertFalse(password.any(Char::isDigit), password)
+        }
+    }
+
+    @Test
+    fun `o texto de depuracao da receita nao revela a palavra`() {
+        val spec = WordPasswordSpec("NomeDoFilho", Difficulty.HARD)
+
+        assertFalse("NomeDoFilho" in spec.toString(), spec.toString())
+        assertFalse("nomedofilho" in spec.toString().lowercase(), spec.toString())
+    }
+
+    @Test
     fun `sugestoes param quando nao ha mais o que gerar`() {
         val generator = PasswordGenerator(Random(1))
 
