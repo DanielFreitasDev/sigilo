@@ -34,7 +34,7 @@ class NativeArgon2id : Argon2idFunction {
         val passwordBuffer = ByteBuffer.allocateDirect(password.size).put(password)
         val saltBuffer = ByteBuffer.allocateDirect(salt.size).put(salt)
         try {
-            return argon2.hash(
+            val result = argon2.hash(
                 mode = Argon2Mode.ARGON2_ID,
                 password = passwordBuffer,
                 salt = saltBuffer,
@@ -43,10 +43,23 @@ class NativeArgon2id : Argon2idFunction {
                 parallelism = params.parallelism,
                 hashLengthInBytes = outputBytes,
                 version = Argon2Version.V13
-            ).rawHashAsByteArray()
+            )
+            // Os dois buffers da resposta são memória fora da máquina virtual com a chave derivada
+            // (o hash bruto e a forma codificada "$argon2id$..."). Sem zerar, ficariam lá até a coleta.
+            try {
+                return result.rawHashAsByteArray()
+            } finally {
+                result.rawHash.wipe()
+                result.encodedOutput.wipe()
+            }
         } finally {
-            passwordBuffer.clear()
-            passwordBuffer.put(ByteArray(password.size))
+            passwordBuffer.wipe()
         }
+    }
+
+    private fun ByteBuffer.wipe() {
+        if (isReadOnly) return
+        clear()
+        put(ByteArray(capacity()))
     }
 }
