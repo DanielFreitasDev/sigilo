@@ -10,6 +10,7 @@ Leia as entradas relacionadas à tarefa. Os detalhes ficam em `docs/learning/`.
 
 ## Pegadinhas de ambiente, dependências e bibliotecas
 - [Campo seguro do Compose expõe a senha à acessibilidade](docs/learning/gotcha-campo-seguro-acessibilidade.md) — use sempre `SecretField`; o `SecureTextField` puro entrega o texto real aos serviços de acessibilidade.
+- [Desfazer devolve a senha apagada de um campo](docs/learning/gotcha-desfazer-devolve-a-senha.md) — `clearText()` entra no histórico de desfazer; em campo de senha use `wipe()` e o `SecretField`.
 - [Fonte variável ignora o FontWeight](docs/learning/gotcha-fonte-variavel-peso.md) — sem `FontVariation` explícito, tudo sai no peso padrão do arquivo.
 - [Lint barra APIs acima do minSdk e avisos são erro](docs/learning/gotcha-lint-apis-novas.md) — só o lint conhece o `minSdk` 31; `readNBytes` passou em tudo menos nele.
 - [Compose 1.13 exige compileSdk 37.1 ou mais novo](docs/learning/gotcha-compose-113-compilesdk.md) — plataforma 37.2 e `minorApiLevel` no Gradle.

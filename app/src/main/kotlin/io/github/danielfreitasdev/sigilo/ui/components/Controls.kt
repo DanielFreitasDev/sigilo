@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -13,6 +14,7 @@ import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -34,6 +36,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.editableText
@@ -105,6 +108,10 @@ fun SecretField(
     onImeAction: (() -> Unit)? = null
 ) {
     var visible by remember { mutableStateOf(false) }
+    // Campo de senha não tem "desfazer". O campo do Compose guarda cada edição para o Ctrl+Z de um
+    // teclado físico, e apagar o texto é só mais uma edição: sem isto, a senha que o app acabou de
+    // limpar voltava ao campo com um atalho de teclado.
+    LaunchedEffect(state) { snapshotFlow { state.text }.collect { state.forgetEdits() } }
     // O campo seguro do Compose mascara só o que é desenhado: para os serviços de acessibilidade
     // ele entrega o texto original. Enquanto a senha está oculta na tela, entregamos bolinhas
     // também a eles, para um serviço mal-intencionado não ler a senha que o olho não vê.
@@ -170,3 +177,24 @@ fun CopyButton(contentDescription: String, onCopy: () -> Unit, modifier: Modifie
 }
 
 private const val CONFIRMATION_MILLIS = 1_400L
+
+/**
+ * Apaga o texto de um campo de senha e também o histórico de "desfazer" dele.
+ *
+ * Só `clearText()` não basta: a limpeza entra no histórico como uma edição, e desfazê-la devolve a
+ * senha ao campo. Todo campo de senha que o app limpa (depois de usar, de errar ou de sair da tela)
+ * passa por aqui.
+ */
+fun TextFieldState.wipe() {
+    clearText()
+    forgetEdits()
+}
+
+/** Os caracteres digitados, sem passar por uma `String` (que não dá para zerar depois de usada). */
+fun TextFieldState.secretChars(): CharArray {
+    val typed = text
+    return CharArray(typed.length) { typed[it] }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun TextFieldState.forgetEdits() = undoState.clearHistory()

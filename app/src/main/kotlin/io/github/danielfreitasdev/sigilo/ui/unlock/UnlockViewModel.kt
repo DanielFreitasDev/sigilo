@@ -2,7 +2,6 @@ package io.github.danielfreitasdev.sigilo.ui.unlock
 
 import android.app.Activity
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +17,8 @@ import io.github.danielfreitasdev.sigilo.data.MonotonicClock
 import io.github.danielfreitasdev.sigilo.data.SettingsRepository
 import io.github.danielfreitasdev.sigilo.security.BiometricUnlock
 import io.github.danielfreitasdev.sigilo.security.BiometricUnlockResult
+import io.github.danielfreitasdev.sigilo.ui.components.secretChars
+import io.github.danielfreitasdev.sigilo.ui.components.wipe
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -79,7 +80,7 @@ class UnlockViewModel(
         if (busy || password.text.isEmpty() || blockedFor() > 0) return
         busy = true
         viewModelScope.launch {
-            val secret = password.text.toString().toCharArray()
+            val secret = password.secretChars()
             try {
                 // Conta antes de testar: quem fechar o app no meio do cálculo não escapa da contagem.
                 settings.recordUnlockAttempt(clock.elapsedMillis(), clock.bootCount())
@@ -118,8 +119,8 @@ class UnlockViewModel(
                 error = UnlockError.Storage
             } finally {
                 secret.fill('\u0000')
-                // A senha digitada não fica na memória nem depois de acertar nem depois de errar.
-                password.clearText()
+                // A senha digitada não fica no campo, nem no "desfazer" dele, depois de acertar ou de errar.
+                password.wipe()
                 busy = false
             }
         }

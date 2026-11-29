@@ -4,7 +4,6 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,6 +18,8 @@ import io.github.danielfreitasdev.sigilo.data.SettingsRepository
 import io.github.danielfreitasdev.sigilo.data.StrengthService
 import io.github.danielfreitasdev.sigilo.security.BiometricAvailability
 import io.github.danielfreitasdev.sigilo.security.BiometricUnlock
+import io.github.danielfreitasdev.sigilo.ui.components.secretChars
+import io.github.danielfreitasdev.sigilo.ui.components.wipe
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -87,8 +88,7 @@ class OnboardingViewModel(
     fun goTo(target: OnboardingStep) {
         step = target
         error = null
-        password.clearText()
-        confirmation.clearText()
+        clearSecrets()
         acknowledged = false
     }
 
@@ -96,7 +96,7 @@ class OnboardingViewModel(
         if (!canCreate) return
         busy = true
         viewModelScope.launch {
-            val secret = password.text.toString().toCharArray()
+            val secret = password.secretChars()
             try {
                 settings.setUsername(username.text.toString())
                 settings.setBiometricOfferPending(biometrics.availability() == BiometricAvailability.AVAILABLE)
@@ -158,7 +158,7 @@ class OnboardingViewModel(
         if (!canRestore) return
         busy = true
         viewModelScope.launch {
-            val secret = password.text.toString().toCharArray()
+            val secret = password.secretChars()
             try {
                 // O nome vai antes: restaurar com sucesso já troca a tela para o cofre aberto.
                 settings.setUsername(username.text.toString())
@@ -172,7 +172,7 @@ class OnboardingViewModel(
                     RestoreResult.WrongPassword -> {
                         error = OnboardingError.WRONG_BACKUP_PASSWORD
                         // Como no desbloqueio: a senha recusada não fica no campo nem na memória.
-                        password.clearText()
+                        password.wipe()
                     }
 
                     RestoreResult.InvalidFile -> error = OnboardingError.INVALID_BACKUP
@@ -204,8 +204,8 @@ class OnboardingViewModel(
     }
 
     private fun clearSecrets() {
-        password.clearText()
-        confirmation.clearText()
+        password.wipe()
+        confirmation.wipe()
     }
 
     companion object {

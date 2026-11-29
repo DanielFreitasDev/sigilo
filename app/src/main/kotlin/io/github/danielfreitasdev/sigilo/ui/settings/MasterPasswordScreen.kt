@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -45,6 +44,8 @@ import io.github.danielfreitasdev.sigilo.ui.components.ScreenPadding
 import io.github.danielfreitasdev.sigilo.ui.components.ScreenTitle
 import io.github.danielfreitasdev.sigilo.ui.components.SecretField
 import io.github.danielfreitasdev.sigilo.ui.components.StrengthMeter
+import io.github.danielfreitasdev.sigilo.ui.components.secretChars
+import io.github.danielfreitasdev.sigilo.ui.components.wipe
 import io.github.danielfreitasdev.sigilo.ui.onboarding.OnboardingViewModel
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -105,8 +106,8 @@ class MasterPasswordViewModel(
         if (!canSave) return
         saving = true
         viewModelScope.launch {
-            val old = current.text.toString().toCharArray()
-            val next = new.text.toString().toCharArray()
+            val old = current.secretChars()
+            val next = new.secretChars()
             try {
                 // A senha atual passa pelo mesmo freio da tela de desbloqueio: com o cofre aberto na
                 // mão, ninguém fica testando senhas mestras à vontade por aqui.
@@ -117,9 +118,9 @@ class MasterPasswordViewModel(
                     return@launch
                 }
                 settings.resetFailedUnlocks()
-                current.clearText()
-                new.clearText()
-                confirmation.clearText()
+                current.wipe()
+                new.wipe()
+                confirmation.wipe()
                 onDone(renewBiometrics(activity))
             } catch (_: IOException) {
                 // Chegou a gravar, então a senha atual estava certa: a tentativa não conta contra o dono.
