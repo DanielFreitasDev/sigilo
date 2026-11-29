@@ -72,8 +72,9 @@ android {
     }
 
     // O AGP embutiria no APK a lista de dependências, cifrada com uma chave aleatória a cada build
-    // (serve à Play Store). Fora: o app não vai para a loja, e sem isso o mesmo código gera sempre o
-    // mesmo APK, que qualquer pessoa pode conferir.
+    // (serve à Play Store). Fora: o app não vai para a loja, e a chave aleatória tornaria impossível
+    // comparar dois builds. O que ainda varia entre builds está em
+    // docs/learning/gotcha-apk-de-release-varia.md.
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false

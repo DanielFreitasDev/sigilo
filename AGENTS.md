@@ -13,7 +13,9 @@ Run from the repository root. All verified on 2026-11-29 with JDK 25 and Gradle 
 - Full local verification: `./gradlew spotlessCheck :core:test :app:testDebugUnitTest :app:lintDebug`
 - Device tests (emulator or phone attached): `./gradlew :app:connectedDebugAndroidTest`
 - Format: `./gradlew spotlessApply` (add `--no-configuration-cache` after editing `.editorconfig`)
-- Signed release: `./gradlew :app:assembleRelease` (needs `keystore.properties`, see README)
+- Signed release: `./gradlew :app:assembleRelease` (needs `keystore.properties`, see README). Build
+  the published APK in the main checkout, clean tree, at the tagged commit. It is not byte-identical
+  across builds: read `docs/learning/gotcha-apk-de-release-varia.md` before writing release notes.
 - Brand assets (launcher icon, splash, README images): `python3 scripts/generate_brand_assets.py`
   (needs Pillow)
 

@@ -245,8 +245,14 @@ keyPassword=...
 ```
 
 ```bash
-./gradlew :app:assembleRelease
+./gradlew clean :app:assembleRelease --no-build-cache
 ```
+
+O APK registra o commit de que foi gerado. Para comparar com o arquivo da página da release, gere
+a partir da tag da versão, sem alterações pendentes. Mesmo assim o SHA-256 pode não bater: o R8, que
+encolhe o código, alterna entre duas formas equivalentes de um método interno. Nesse caso, compare o
+conteúdo dos dois arquivos com `unzip -v`: só `classes.dex` e `assets/dexopt/baseline.prof` podem
+diferir.
 
 > [!IMPORTANT]
 > O Android só aceita atualizar um app assinado com a mesma chave. Sem ela, instalar uma versão nova

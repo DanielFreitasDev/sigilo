@@ -23,6 +23,7 @@ Leia as entradas relacionadas à tarefa. Os detalhes ficam em `docs/learning/`.
 - [Campo em foco fica atrás da barra flutuante ou do teclado](docs/learning/gotcha-campo-em-foco-atras-da-barra.md) — `imePadding()` na raiz e `BringIntoViewSpec` mirando a faixa livre.
 - [Fonte do sistema ampliada corta rótulos que dividem uma faixa](docs/learning/gotcha-fonte-ampliada-corta-rotulos.md) — use `fittingStyle`; o teste só mede certo com `@GraphicsMode(NATIVE)`.
 - [captureToImage de diálogo devolve a janela principal no Robolectric](docs/learning/gotcha-robolectric-captura-de-dialogo.md) — desenhe a view da própria janela num bitmap.
+- [APK de release não sai idêntico a cada build](docs/learning/gotcha-apk-de-release-varia.md) — o APK leva o hash do commit e o R8 alterna entre duas saídas equivalentes; não afirme "determinístico".
 - [Tela padrão do Robolectric esconde botões](docs/learning/gotcha-robolectric-tela-pequena.md) — declare `qualifiers` de celular e role antes de clicar.
 
 ## Decisões de arquitetura
