@@ -17,6 +17,7 @@ import io.github.danielfreitasdev.sigilo.core.model.VaultEntry
 import java.security.SecureRandom
 import java.time.Clock
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -62,6 +63,12 @@ sealed interface UnlockResult {
      * precisa atualizar o app.
      */
     data object NewerVersion : UnlockResult
+
+    /**
+     * Um pedido de trancar chegou enquanto o cofre era aberto (a tela apagou no meio da derivação da
+     * chave, por exemplo). A senha ou a digital estavam certas, mas o cofre continua trancado.
+     */
+    data object Interrupted : UnlockResult
 }
 
 sealed interface RestoreResult {
@@ -97,6 +104,9 @@ class VaultRepository(
     private val mutex = Mutex()
     private var session: Session? = null
 
+    /** Quantos pedidos de trancar já chegaram. Sobe sem esperar a exclusão mútua (veja [lock]). */
+    private val lockRequests = AtomicLong()
+
     private val _state = MutableStateFlow<VaultState>(VaultState.Loading)
     val state: StateFlow<VaultState> = _state.asStateFlow()
 
@@ -124,30 +134,44 @@ class VaultRepository(
         }
     }
 
-    suspend fun unlock(password: CharArray): UnlockResult = withContext(dispatcher) {
-        mutex.withLock {
-            openFromDisk(KeySource.PASSWORD) { header -> VaultFile.unwrapKey(header, password, argon2) }
+    suspend fun unlock(password: CharArray): UnlockResult {
+        val lockRequestsBefore = lockRequests.get()
+        return withContext(dispatcher) {
+            mutex.withLock {
+                openFromDisk(KeySource.PASSWORD, lockRequestsBefore) { header -> VaultFile.unwrapKey(header, password, argon2) }
+            }
         }
     }
 
     /** Abre o cofre com a chave devolvida pela biometria, sem passar pela senha mestra. */
-    suspend fun unlockWithKey(vaultKey: ByteArray): UnlockResult = withContext(dispatcher) {
-        mutex.withLock {
-            // Só AES-256: chave de outro tamanho não é deste cofre (e uma de 16 bytes viraria AES-128).
-            if (vaultKey.size != AesGcm.KEY_BYTES) return@withLock UnlockResult.KeyRejected
-            openFromDisk(KeySource.EXTERNAL) { vaultKey.copyOf() }
+    suspend fun unlockWithKey(vaultKey: ByteArray): UnlockResult {
+        val lockRequestsBefore = lockRequests.get()
+        return withContext(dispatcher) {
+            mutex.withLock {
+                // Só AES-256: chave de outro tamanho não é deste cofre (e uma de 16 bytes viraria AES-128).
+                if (vaultKey.size != AesGcm.KEY_BYTES) return@withLock UnlockResult.KeyRejected
+                openFromDisk(KeySource.EXTERNAL, lockRequestsBefore) { vaultKey.copyOf() }
+            }
         }
     }
 
     /**
      * Tranca o cofre e zera a chave em memória. Espera a operação em andamento terminar: zerar a
      * chave no meio de uma gravação cifraria o arquivo com uma chave de zeros.
+     *
+     * O pedido é contado ANTES da espera. Um desbloqueio que já estava em andamento (a derivação da
+     * chave leva uma fração de segundo) vê que o contador mudou e não abre o cofre: sem isso, apagar
+     * a tela logo depois de tocar em "Abrir" encontraria o cofre ainda trancado, não faria nada, e o
+     * desbloqueio terminaria em seguida com a tela apagada.
      */
-    suspend fun lock() = mutex.withLock {
-        val closing = session ?: return@withLock
-        session = null
-        closing.vaultKey.fill(0)
-        _state.value = VaultState.Locked
+    suspend fun lock() {
+        lockRequests.incrementAndGet()
+        mutex.withLock {
+            val closing = session ?: return@withLock
+            session = null
+            closing.vaultKey.fill(0)
+            _state.value = VaultState.Locked
+        }
     }
 
     /**
@@ -281,9 +305,10 @@ class VaultRepository(
     /** De onde veio a chave do cofre: do próprio cabeçalho (via senha) ou de fora (biometria). */
     private enum class KeySource { PASSWORD, EXTERNAL }
 
-    private fun openFromDisk(source: KeySource, keyFor: (VaultHeader) -> ByteArray): UnlockResult {
+    private fun openFromDisk(source: KeySource, lockRequestsBefore: Long, keyFor: (VaultHeader) -> ByteArray): UnlockResult {
         val primary = storage.read()?.let { tryOpen(it, source, keyFor) } ?: OpenAttempt.Unreadable
         if (primary is OpenAttempt.Opened) {
+            if (lockRequests.get() != lockRequestsBefore) return interrupted(primary.session)
             dropForeignBackup(primary.file, primary.session.header)
             return adopt(primary.session)
         }
@@ -297,6 +322,8 @@ class VaultRepository(
         // chave embrulhada do principal é indistinguível de "senha errada", e só a cópia desempata.
         val fallback = storage.readBackup()?.let { tryOpen(it, source, keyFor) }
         if (fallback is OpenAttempt.Opened) {
+            // A recuperação fica para o próximo desbloqueio: a cópia continua onde está.
+            if (lockRequests.get() != lockRequestsBefore) return interrupted(fallback.session)
             // A cópia é a única versão boa: só o principal danificado é substituído, e ela fica intacta.
             val previous = session
             persistOrWipe(fallback.session, PreviousVersion.UNTOUCHED)
@@ -355,6 +382,11 @@ class VaultRepository(
         session = opened
         _state.value = VaultState.Unlocked(opened.content.entries)
         return UnlockResult.Success()
+    }
+
+    private fun interrupted(opened: Session): UnlockResult {
+        opened.vaultKey.fill(0)
+        return UnlockResult.Interrupted
     }
 
     /**

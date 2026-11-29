@@ -24,6 +24,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -757,6 +759,58 @@ class VaultRepositoryTest {
         val reopened = repository()
         assertEquals(UnlockResult.Success(), reopened.unlock(master.toCharArray()))
         assertEquals(listOf("GLPI"), entries(reopened).map { it.title })
+    }
+
+    @Test
+    fun `pedido de trancar que chega durante o desbloqueio por senha mantem o cofre trancado`() = scope.runTest {
+        repository().create(master.toCharArray())
+        val repository = repository()
+        repository.initialize()
+
+        // O desbloqueio já começou (está esperando a vez de derivar a chave) quando a tela apaga.
+        val unlocking = async(start = CoroutineStart.UNDISPATCHED) { repository.unlock(master.toCharArray()) }
+        repository.lock()
+
+        assertEquals(UnlockResult.Interrupted, unlocking.await())
+        assertEquals(VaultState.Locked, repository.state.value)
+        assertNull(repository.copyOfVaultKey())
+        // Pedido novo, feito depois de trancar, abre normalmente.
+        assertEquals(UnlockResult.Success(), repository.unlock(master.toCharArray()))
+    }
+
+    @Test
+    fun `pedido de trancar que chega durante o desbloqueio por biometria mantem o cofre trancado`() = scope.runTest {
+        val first = repository()
+        first.create(master.toCharArray())
+        val key = assertNotNull(first.copyOfVaultKey())
+        val repository = repository()
+        repository.initialize()
+
+        val unlocking = async(start = CoroutineStart.UNDISPATCHED) { repository.unlockWithKey(key) }
+        repository.lock()
+
+        assertEquals(UnlockResult.Interrupted, unlocking.await())
+        assertEquals(VaultState.Locked, repository.state.value)
+    }
+
+    @Test
+    fun `pedido de trancar durante a recuperacao pela copia nao grava nada e mantem o cofre trancado`() = scope.runTest {
+        val first = repository()
+        first.create(master.toCharArray())
+        first.addGlpi()
+        first.addEntry(EntryDetails("E-mail"), "Senha#9")
+        corruptLastByte(vaultFile)
+        val damaged = Files.readAllBytes(vaultFile)
+        val repository = repository()
+        repository.initialize()
+
+        val unlocking = async(start = CoroutineStart.UNDISPATCHED) { repository.unlock(master.toCharArray()) }
+        repository.lock()
+
+        assertEquals(UnlockResult.Interrupted, unlocking.await())
+        assertEquals(VaultState.Locked, repository.state.value)
+        assertContentEquals(damaged, Files.readAllBytes(vaultFile))
+        assertEquals(UnlockResult.Success(recoveredFromBackup = true), repository.unlock(master.toCharArray()))
     }
 
     @Test

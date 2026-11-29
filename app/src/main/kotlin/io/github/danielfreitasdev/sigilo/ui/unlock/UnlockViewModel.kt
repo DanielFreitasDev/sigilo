@@ -106,6 +106,12 @@ class UnlockViewModel(
                         settings.resetFailedUnlocks()
                         error = UnlockError.NewerVersion
                     }
+
+                    // A senha estava certa, mas a tela apagou no meio: o cofre continua trancado, sem erro.
+                    UnlockResult.Interrupted -> {
+                        settings.resetFailedUnlocks()
+                        error = null
+                    }
                 }
             } catch (_: IOException) {
                 settings.resetFailedUnlocks()
@@ -146,6 +152,8 @@ class UnlockViewModel(
                         UnlockResult.Damaged, UnlockResult.WrongPassword -> error = UnlockError.Damaged
 
                         UnlockResult.NewerVersion -> error = UnlockError.NewerVersion
+
+                        UnlockResult.Interrupted -> error = null
                     }
                 } catch (_: IOException) {
                     error = UnlockError.Storage
