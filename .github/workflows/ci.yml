@@ -34,6 +34,12 @@ jobs:
       - name: Verificar
         run: ./gradlew spotlessCheck :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 
+      # O build de release passa pelo R8, que encolhe e renomeia o código: um erro nas regras dele
+      # só aparece aqui. Sem a chave de assinatura (que não fica no repositório), o APK sai sem
+      # assinar, o que basta para a conferência.
+      - name: Montar o build de release
+        run: ./gradlew :app:assembleRelease
+
       - name: Guardar relatórios em caso de falha
         if: failure()
         uses: actions/upload-artifact@v4
