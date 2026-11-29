@@ -1,0 +1,28 @@
+# LEARNING.md — base de conhecimento do projeto
+
+Leia as entradas relacionadas à tarefa. Os detalhes ficam em `docs/learning/`.
+
+## Bugs e soluções
+- [Backup vazio quando o cofre trancava durante a escolha da pasta](docs/learning/bug-backup-vazio-ao-trancar.md) — resultado de tela do sistema é tratado na Activity e vira aviso; nunca numa tela do Compose.
+
+## Pegadinhas de ambiente, dependências e bibliotecas
+- [Campo seguro do Compose expõe a senha à acessibilidade](docs/learning/gotcha-campo-seguro-acessibilidade.md) — use sempre `SecretField`; o `SecureTextField` puro entrega o texto real aos serviços de acessibilidade.
+- [Fonte variável ignora o FontWeight](docs/learning/gotcha-fonte-variavel-peso.md) — sem `FontVariation` explícito, tudo sai no peso padrão do arquivo.
+- [Lint barra APIs acima do minSdk e avisos são erro](docs/learning/gotcha-lint-apis-novas.md) — só o lint conhece o `minSdk` 31; `readNBytes` passou em tudo menos nele.
+- [Compose 1.13 exige compileSdk 37.1 ou mais novo](docs/learning/gotcha-compose-113-compilesdk.md) — plataforma 37.2 e `minorApiLevel` no Gradle.
+- [Spotless não vê mudança no .editorconfig](docs/learning/gotcha-spotless-configuration-cache.md) — rode com `--no-configuration-cache` depois de editar.
+- [Tela padrão do Robolectric esconde botões](docs/learning/gotcha-robolectric-tela-pequena.md) — declare `qualifiers` de celular e role antes de clicar.
+
+## Decisões de arquitetura
+- [A senha nova só é copiada depois de salva](docs/learning/decision-salvar-antes-de-copiar.md) — copiar antes de gravar perdia a senha se o cofre trancasse no caminho.
+- [Cofre em arquivo único cifrado](docs/learning/decision-arquivo-unico-cifrado.md) — sem banco de dados: nada em claro, backup é o próprio arquivo, tudo testável na JVM.
+- [Nota de força derivada do tempo de quebra](docs/learning/decision-nota-de-forca.md) — o score do zxcvbn chamava de "Excelente" uma senha que cai em 11 dias.
+
+## Abordagens que NÃO funcionaram
+
+## Notas de performance
+- [Argon2id nativo em vez de Java puro](docs/learning/perf-argon2id-nativo.md) — 170 ms contra segundos; Bouncy Castle fica como referência e reserva.
+
+## Referências externas
+- [Chave de assinatura do release](docs/learning/reference-chave-de-assinatura.md) — fica fora do repositório; perdê-la obriga a desinstalar o app para atualizar.
+- [Validar biometria e Keystore no emulador](docs/learning/reference-validacao-no-emulador.md) — cadastro de digital simulada e comandos do adb.
