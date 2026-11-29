@@ -55,4 +55,31 @@ class Argon2idTest {
         assertContentEquals("s3nh@Mestra".toCharArray(), password)
         assertContentEquals("s3nh@Mestra".toByteArray(Charsets.UTF_8), received)
     }
+
+    @Test
+    fun `metade de um emoji na senha nao lanca e vira sempre os mesmos bytes`() {
+        val salt = ByteArray(16) { 3 }
+        // "😀" é o par 😀; o campo cortado no limite deixa só uma das metades.
+        for (password in listOf("ação\uD83D", "\uDE00ação", "a\uD83Dção")) {
+            val first = PasswordKdf.deriveKey(password.toCharArray(), salt, fast, BouncyCastleArgon2id)
+            val second = PasswordKdf.deriveKey(password.toCharArray(), salt, fast, BouncyCastleArgon2id)
+            assertContentEquals(first, second, password)
+        }
+
+        var received: ByteArray? = null
+        val spy = Argon2idFunction { bytes, _, _, size -> ByteArray(size).also { received = bytes.copyOf() } }
+        PasswordKdf.deriveKey("ação\uD83D".toCharArray(), salt, fast, spy)
+        // A metade solta vira U+FFFD (caractere de substituição); o resto da senha fica intacto.
+        assertContentEquals("ação�".toByteArray(Charsets.UTF_8), received)
+    }
+
+    @Test
+    fun `senhas validas continuam entregando os mesmos bytes UTF-8 normalizados`() {
+        var received: ByteArray? = null
+        val spy = Argon2idFunction { bytes, _, _, size -> ByteArray(size).also { received = bytes.copyOf() } }
+
+        PasswordKdf.deriveKey("Coração de leão 😀".toCharArray(), ByteArray(16), fast, spy)
+
+        assertContentEquals("Coração de leão 😀".toByteArray(Charsets.UTF_8), received)
+    }
 }
