@@ -327,7 +327,10 @@ private fun BackupSection(backup: BackupStatus) {
             ) {
                 scope.launch {
                     val send = container.backup.shareIntent() ?: return@launch
-                    activity?.startActivity(Intent.createChooser(send, resources.getString(R.string.settings_backup_share_title)))
+                    // Em tarefa própria: dentro da do Sigilo, a tela do app de destino (um e-mail sendo
+                    // escrito, por exemplo) seria destruída ao reabrir o Sigilo pelo ícone.
+                    val chooser = Intent.createChooser(send, resources.getString(R.string.settings_backup_share_title))
+                    activity?.startActivity(chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             }
         }
