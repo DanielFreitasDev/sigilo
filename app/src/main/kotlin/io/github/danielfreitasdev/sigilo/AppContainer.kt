@@ -12,6 +12,7 @@ import io.github.danielfreitasdev.sigilo.core.generator.PasswordGenerator
 import io.github.danielfreitasdev.sigilo.core.vault.VaultRepository
 import io.github.danielfreitasdev.sigilo.core.vault.VaultStorage
 import io.github.danielfreitasdev.sigilo.data.AndroidMonotonicClock
+import io.github.danielfreitasdev.sigilo.data.BackupDocuments
 import io.github.danielfreitasdev.sigilo.data.BackupManager
 import io.github.danielfreitasdev.sigilo.data.ContentResolverDocuments
 import io.github.danielfreitasdev.sigilo.data.MonotonicClock
@@ -56,7 +57,7 @@ enum class AppNotice {
  * Para um app deste tamanho, um framework como o Hilt só acrescentaria etapas de build.
  *
  * Os parâmetros com valor padrão existem para os testes de tela: eles trocam a biometria por um
- * dublê e usam um custo de Argon2id baixo para não levar segundos por desbloqueio.
+ * dublê, trocam o provedor de documentos do backup e usam um custo de Argon2id baixo para não levar segundos por desbloqueio.
  */
 class AppContainer(
     context: Context,
@@ -64,7 +65,8 @@ class AppContainer(
     backgroundDispatcher: CoroutineDispatcher = Dispatchers.Default,
     biometrics: BiometricUnlock? = null,
     monotonicClock: MonotonicClock? = null,
-    val clock: Clock = Clock.systemDefaultZone()
+    val clock: Clock = Clock.systemDefaultZone(),
+    backupDocuments: BackupDocuments? = null
 ) {
     private val appContext = context.applicationContext
 
@@ -102,7 +104,15 @@ class AppContainer(
      * esperando a tela de primeiro acesso restaurá-lo. Só o endereço: o conteúdo é lido na hora.
      */
     val incomingBackup = MutableStateFlow<Uri?>(null)
-    val backup = BackupManager(appContext, vault, settings, ContentResolverDocuments(appContext), scope, notices, clock)
+    val backup = BackupManager(
+        appContext,
+        vault,
+        settings,
+        backupDocuments ?: ContentResolverDocuments(appContext),
+        scope,
+        notices,
+        clock
+    )
 
     fun close() = scope.cancel()
 }
