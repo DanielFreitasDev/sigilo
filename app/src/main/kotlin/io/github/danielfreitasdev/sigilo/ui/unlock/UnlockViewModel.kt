@@ -83,7 +83,8 @@ class UnlockViewModel(
             val secret = password.secretChars()
             try {
                 // Conta antes de testar: quem fechar o app no meio do cálculo não escapa da contagem.
-                settings.recordUnlockAttempt(clock.elapsedMillis(), clock.bootCount())
+                // Se ainda há espera a cumprir, a senha nem chega a ser testada.
+                if (!settings.recordUnlockAttempt(clock.elapsedMillis(), clock.bootCount())) return@launch
                 when (val result = vault.unlock(secret)) {
                     is UnlockResult.Success -> {
                         settings.resetFailedUnlocks()

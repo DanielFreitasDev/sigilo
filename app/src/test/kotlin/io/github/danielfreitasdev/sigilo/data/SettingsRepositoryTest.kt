@@ -83,6 +83,34 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun `com espera a cumprir a tentativa e recusada e nao conta`() = runTest {
+        val repository = repository()
+        repeat(4) { assertTrue(repository.recordUnlockAttempt(elapsedNow = 5_000, bootCount = 3)) }
+        assertTrue(repository.recordUnlockAttempt(elapsedNow = 5_000, bootCount = 3))
+
+        // Dez segundos depois ainda faltam vinte: a tentativa nem é contada, e a espera não recomeça.
+        assertFalse(repository.recordUnlockAttempt(elapsedNow = 15_000, bootCount = 3))
+        assertEquals(5, repository.current().failedUnlockAttempts)
+        assertEquals(20_000, repository.current().blockRemainingMillis(elapsedNow = 15_000, bootCount = 3))
+
+        assertTrue(repository.recordUnlockAttempt(elapsedNow = 35_000, bootCount = 3))
+        assertEquals(6, repository.current().failedUnlockAttempts)
+        assertEquals(60_000, repository.current().blockRemainingMillis(elapsedNow = 35_000, bootCount = 3))
+    }
+
+    @Test
+    fun `depois de reiniciar o aparelho a tentativa e recusada ate a espera inteira ser cumprida`() = runTest {
+        val repository = repository()
+        repeat(5) { repository.recordUnlockAttempt(elapsedNow = 900_000, bootCount = 3) }
+
+        // O relógio recomeçou no boot: mesmo que a tela ainda não tenha reiniciado a contagem, vale tudo.
+        assertFalse(repository.recordUnlockAttempt(elapsedNow = 2_000, bootCount = 4))
+        repository.restartBlockAfterReboot(elapsedNow = 2_000, bootCount = 4)
+        assertFalse(repository.recordUnlockAttempt(elapsedNow = 31_999, bootCount = 4))
+        assertTrue(repository.recordUnlockAttempt(elapsedNow = 32_000, bootCount = 4))
+    }
+
+    @Test
     fun `reiniciar o aparelho nao encurta a espera`() = runTest {
         val repository = repository()
         repeat(5) { repository.recordUnlockAttempt(elapsedNow = 900_000, bootCount = 3) }

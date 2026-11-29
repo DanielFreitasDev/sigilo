@@ -39,12 +39,8 @@ data class AppSettings(
      * Quanto falta da espera por tentativas erradas. Se o aparelho reiniciou desde então, o relógio
      * monotônico recomeçou e não há como saber quanto já passou: a espera vale inteira de novo.
      */
-    fun blockRemainingMillis(elapsedNow: Long, bootCount: Int): Long {
-        if (blockWaitMillis <= 0) return 0
-        val sameBoot = bootCount == blockBootCount && elapsedNow >= blockStartedElapsed
-        val served = if (sameBoot) elapsedNow - blockStartedElapsed else 0
-        return (blockWaitMillis - served).coerceAtLeast(0)
-    }
+    fun blockRemainingMillis(elapsedNow: Long, bootCount: Int): Long =
+        blockRemaining(blockWaitMillis, blockStartedElapsed, blockBootCount, elapsedNow, bootCount)
 
     companion object {
         const val DEFAULT_AUTO_LOCK_SECONDS = 60
@@ -57,6 +53,14 @@ data class AppSettings(
         val DEFAULT_BLOCK_SCREENSHOTS = !BuildConfig.DEBUG
         val AUTO_LOCK_OPTIONS = listOf(0, 30, 60, 300, 900)
         val CLIPBOARD_CLEAR_OPTIONS = listOf(15, 30, 60, 120)
+
+        /** A conta da espera, numa função só: vale para o que a tela mostra e para o que é gravado. */
+        fun blockRemaining(wait: Long, startedElapsed: Long, startedBootCount: Int, elapsedNow: Long, bootCount: Int): Long {
+            if (wait <= 0) return 0
+            val sameBoot = bootCount == startedBootCount && elapsedNow >= startedElapsed
+            val served = if (sameBoot) elapsedNow - startedElapsed else 0
+            return (wait - served).coerceAtLeast(0)
+        }
     }
 }
 
@@ -135,15 +139,32 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
      * É chamado ANTES de a senha ser testada e desfeito por [resetFailedUnlocks] se ela estiver
      * certa. Assim, fechar o app à força no meio do teste não livra a tentativa da contagem. O
      * contador fica em disco: fechar e abrir o app não zera a punição.
+     *
+     * A espera é conferida aqui, na mesma gravação que conta a tentativa, e não só na tela: a cópia
+     * das preferências que a tela guarda leva um instante para ser lida ao abrir o app, e nesse
+     * instante ela ainda diz "sem espera".
+     *
+     * @return `false` se ainda há espera a cumprir. Nada é contado, e a senha NÃO deve ser testada.
      */
-    suspend fun recordUnlockAttempt(elapsedNow: Long, bootCount: Int) {
+    suspend fun recordUnlockAttempt(elapsedNow: Long, bootCount: Int): Boolean {
+        var allowed = false
         store.edit { preferences ->
+            val remaining = AppSettings.blockRemaining(
+                wait = preferences[BLOCK_WAIT] ?: 0,
+                startedElapsed = preferences[BLOCK_STARTED] ?: 0,
+                startedBootCount = preferences[BLOCK_BOOT] ?: 0,
+                elapsedNow = elapsedNow,
+                bootCount = bootCount
+            )
+            if (remaining > 0) return@edit
+            allowed = true
             val attempts = (preferences[FAILED_ATTEMPTS] ?: 0) + 1
             preferences[FAILED_ATTEMPTS] = attempts
             preferences[BLOCK_WAIT] = LockoutPolicy.waitMillisAfter(attempts)
             preferences[BLOCK_STARTED] = elapsedNow
             preferences[BLOCK_BOOT] = bootCount
         }
+        return allowed
     }
 
     suspend fun resetFailedUnlocks() = store.edit {

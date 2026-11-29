@@ -111,7 +111,11 @@ class MasterPasswordViewModel(
             try {
                 // A senha atual passa pelo mesmo freio da tela de desbloqueio: com o cofre aberto na
                 // mão, ninguém fica testando senhas mestras à vontade por aqui.
-                settings.recordUnlockAttempt(clock.elapsedMillis(), clock.bootCount())
+                if (!settings.recordUnlockAttempt(clock.elapsedMillis(), clock.bootCount())) {
+                    // Ainda há espera a cumprir: a senha não é testada, e o cofre tranca.
+                    autoLocker.lockNow()
+                    return@launch
+                }
                 if (!vault.changeMasterPassword(old, next)) {
                     wrongCurrent = true
                     if (settings.current().blockRemainingMillis(clock.elapsedMillis(), clock.bootCount()) > 0) autoLocker.lockNow()
