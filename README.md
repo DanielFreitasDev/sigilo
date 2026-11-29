@@ -1,0 +1,199 @@
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="Sigilo: cofre de senhas offline para Android" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/DanielFreitasDev/sigilo/actions/workflows/ci.yml"><img src="https://github.com/DanielFreitasDev/sigilo/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/DanielFreitasDev/sigilo/releases/latest"><img src="https://img.shields.io/github/v/release/DanielFreitasDev/sigilo?color=7C5CFF&label=vers%C3%A3o" alt="Última versão"></a>
+  <img src="https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white" alt="Android 12 ou mais novo">
+  <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.4">
+  <img src="https://img.shields.io/badge/internet-nenhuma-0A8A5F" alt="Sem acesso à internet">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-22D3EE" alt="Licença MIT"></a>
+</p>
+
+<p align="center">
+  <b>Cofre de senhas para Android: local, offline e com o histórico de cada senha.</b><br>
+  Feito para quem precisa trocar senhas de tempos em tempos e nunca pode repetir uma que já usou.
+</p>
+
+<p align="center">
+  <a href="#instalar">Instalar</a> ·
+  <a href="#o-que-ele-faz">Recursos</a> ·
+  <a href="#segurança">Segurança</a> ·
+  <a href="#backup-e-restauração">Backup</a> ·
+  <a href="#desenvolver">Desenvolver</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/claro-boas-vindas.png" width="23%" alt="Tela de boas-vindas">
+  <img src="docs/screenshots/claro-cofre.png" width="23%" alt="Lista do cofre com um item perto do vencimento">
+  <img src="docs/screenshots/claro-detalhe.png" width="23%" alt="Detalhe de um item com força da senha, validade e histórico">
+  <img src="docs/screenshots/claro-sugestoes.png" width="23%" alt="Sugestões de senha construídas sobre uma palavra">
+</p>
+<p align="center">
+  <img src="docs/screenshots/escuro-desbloqueio.png" width="23%" alt="Tela de desbloqueio no tema escuro">
+  <img src="docs/screenshots/escuro-cofre.png" width="23%" alt="Lista do cofre no tema escuro">
+  <img src="docs/screenshots/escuro-detalhe.png" width="23%" alt="Detalhe de um item no tema escuro">
+  <img src="docs/screenshots/escuro-ajustes.png" width="23%" alt="Ajustes no tema escuro">
+</p>
+
+## Por que existe
+
+Alguns sistemas obrigam a trocar a senha a cada dois meses e recusam qualquer senha que já tenha sido
+usada. O resultado é conhecido: senhas inventadas na pressa, a anterior esquecida justo quando o
+sistema a pede, e nenhuma lembrança do que já foi usado.
+
+O Sigilo resolve esse ciclo. Ele lembra a senha atual, guarda todas as anteriores, avisa quando o
+prazo está chegando e sugere a próxima.
+
+## O que ele faz
+
+| | |
+| --- | --- |
+| **Histórico por item** | Cada item tem a senha atual e todas as anteriores, com o período em que cada uma valeu. |
+| **Validade** | Informe de quanto em quanto tempo o sistema exige troca. O que está vencendo ou vencido vai para o topo da lista. |
+| **Troca guiada** | A tela de troca deixa a senha atual à mão, sugere a nova e avisa se ela já foi usada naquele item. |
+| **Sugestões aleatórias** | Quatro níveis de dificuldade, com controle de tamanho e de tipos de caractere. |
+| **Sugestões com palavra** | A partir de uma palavra sua, com trocadilhos: `cachorro` vira `C@ch0rr0` mais um trecho aleatório. |
+| **Força de verdade** | Nota e tempo estimado de quebra, reconhecendo palavras em português, nomes e trocadilhos previsíveis. |
+| **Senha mestra ou biometria** | A digital abre o cofre por uma chave guardada no chip de segurança do aparelho. |
+| **Backup cifrado** | Um arquivo que só abre com a sua senha mestra, para guardar onde quiser. |
+| **Claro e escuro** | Dois temas, com a mesma identidade. |
+
+### Como fica a troca de senha
+
+1. Abra o item e toque em **Trocar senha**.
+2. Escolha uma sugestão (ou digite a sua) e toque em **Salvar e copiar**. A senha nova já está
+   guardada e na área de transferência; a anterior foi para o histórico.
+3. No sistema, cole a nova. Se ele pedir a senha atual, ela está no topo do histórico do item, com
+   um botão de copiar.
+
+A senha nova só é copiada depois de salva. Assim, se o cofre trancar enquanto você está no outro
+app, nada se perde.
+
+## Segurança
+
+```mermaid
+flowchart LR
+    S["Senha mestra"] -- "Argon2id<br>64 MiB · 3 iterações" --> K["Chave da senha"]
+    K -- "abre" --> V["Chave do cofre<br>32 bytes aleatórios"]
+    B["Digital"] -- "Android Keystore<br>(StrongBox, se houver)" --> V
+    V -- "AES-256-GCM" --> C[("Itens, senhas<br>e históricos")]
+```
+
+- **Sem internet.** O app não declara a permissão `INTERNET`: o próprio Android o impede de abrir
+  qualquer conexão.
+- **Tudo cifrado.** Nem o nome dos itens fica em claro. Um bit alterado no arquivo é detectado.
+- **Biometria amarrada à criptografia.** A chave só funciona logo depois de uma digital válida, e é
+  invalidada se alguém cadastrar uma digital nova no aparelho.
+- **Tranca sozinho.** Ao ficar em segundo plano (1 minuto por padrão) e na hora quando a tela apaga.
+- **Freio contra palpites.** Depois de quatro erros, cada nova tentativa impõe uma espera crescente,
+  medida por um relógio que não se altera mudando a hora do aparelho.
+- **Discreto.** Bloqueia capturas de tela, limpa a área de transferência e fica fora do
+  preenchimento automático e do backup do Google.
+
+O modelo de ameaças completo, incluindo **o que o app não consegue proteger**, está em
+[docs/SEGURANCA.md](docs/SEGURANCA.md). Para relatar uma falha, veja [SECURITY.md](SECURITY.md).
+
+> [!WARNING]
+> **Não existe recuperação de senha mestra.** Se você esquecê-la, ninguém abre o cofre. Faça o
+> backup cifrado e guarde a senha mestra em lugar seguro.
+
+## Instalar
+
+1. Baixe o `sigilo-<versão>.apk` da página de
+   [releases](https://github.com/DanielFreitasDev/sigilo/releases/latest).
+2. Abra o arquivo no celular. O Android vai pedir para autorizar a instalação de apps dessa origem.
+
+Requer Android 12 ou mais novo.
+
+## Backup e restauração
+
+Em **Ajustes → Exportar backup cifrado** o app grava um arquivo `.sgl` onde você escolher. Ele é o
+próprio cofre cifrado: só abre com a senha mestra que valia no momento da exportação.
+
+Para restaurar (celular novo, por exemplo), instale o app e escolha **Restaurar um backup** na
+primeira tela.
+
+## Perguntas frequentes
+
+**Esqueci a senha mestra. E agora?**
+Não há como abrir o cofre. Se você tem um backup feito com uma senha mestra que ainda lembra, limpe
+os dados do app nas configurações do Android e restaure esse backup.
+
+**Por que não sincroniza na nuvem?**
+Dá para sincronizar com segurança, mas um servidor é mais uma peça para manter e atacar, e exigiria
+dar ao app acesso à internet. O backup em arquivo entrega a recuperação sem nada disso.
+
+**As senhas construídas com uma palavra são seguras?**
+Menos que as aleatórias, e o app mostra isso: elas são medidas supondo que o atacante conhece a
+palavra. A força vem do trecho aleatório, que cresce com a dificuldade escolhida.
+
+**Por que a nota de uma senha que parece boa saiu baixa?**
+O medidor estima o esforço de um atacante esperto, que conhece dicionários, nomes, datas e
+trocadilhos comuns. Tamanho e variedade de caracteres, sozinhos, enganam.
+
+## Desenvolver
+
+Pré-requisitos: JDK 17 ou mais novo (validado com o 25) e o Android SDK com a plataforma 37.2.
+
+```bash
+./gradlew :app:assembleDebug                 # APK de desenvolvimento
+./gradlew spotlessCheck :core:test :app:testDebugUnitTest :app:lintDebug   # verificação completa
+./gradlew :app:connectedDebugAndroidTest     # testes que precisam de emulador ou aparelho
+./gradlew spotlessApply                      # formata o código
+```
+
+O projeto tem dois módulos:
+
+- **`core/`**: Kotlin puro, sem Android. Criptografia, formato do cofre, gerador e medidor de força.
+  Tudo aqui é testado direto na JVM.
+- **`app/`**: o aplicativo Android em Jetpack Compose, a biometria e a integração com o sistema.
+
+Os testes cobrem o formato do arquivo (inclusive adulteração byte a byte), o vetor oficial do
+Argon2id, a recuperação de arquivo corrompido, o gerador, o medidor de força e os fluxos de tela de
+ponta a ponta.
+
+### Gerar a versão de release
+
+O APK de release é assinado com uma chave que **não fica no repositório**. Crie um arquivo
+`keystore.properties` na raiz (ele é ignorado pelo Git):
+
+```properties
+storeFile=/caminho/para/sua-chave.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+```bash
+./gradlew :app:assembleRelease
+```
+
+> [!IMPORTANT]
+> O Android só aceita atualizar um app assinado com a mesma chave. Sem ela, instalar uma versão nova
+> exige desinstalar a antiga, o que apaga o cofre.
+
+## Tecnologia
+
+Somente versões estáveis, conferidas no Maven oficial em 29/11/2026.
+
+| Peça | Versão |
+| --- | --- |
+| Kotlin | 2.4.21 |
+| Android Gradle Plugin / Gradle | 9.5.3 / 9.9.3 |
+| Jetpack Compose (BOM) / Material 3 | 2026.11.01 / 1.5.0 |
+| Navigation 3 | 1.2.2 |
+| DataStore | 1.3.0 |
+| argon2kt / Bouncy Castle | 1.6.0 / 1.87 |
+| zxcvbn4j | 1.9.0 |
+| Robolectric | 4.18.1 |
+
+## Licença
+
+[MIT](LICENSE).
+
+Componentes de terceiros: Jetpack Compose, AndroidX, Kotlin e kotlinx (Apache 2.0); Bouncy Castle,
+argon2kt e zxcvbn4j (MIT); dicionários em português do zxcvbn-ts (MIT, com palavras comuns derivadas
+do OpenSubtitles via OPUS, ODC-BY); fontes Manrope e JetBrains Mono (SIL OFL 1.1). Os textos estão
+em [licenses/](licenses/).

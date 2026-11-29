@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" role="img" aria-label="Sigilo: cofre de senhas offline para Android">
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0A0D14"/>
+      <stop offset="1" stop-color="#10152A"/>
+    </linearGradient>
+    <radialGradient id="violeta" cx="18%" cy="20%" r="55%">
+      <stop offset="0" stop-color="#7C5CFF" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#7C5CFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ciano" cx="88%" cy="60%" r="45%">
+      <stop offset="0" stop-color="#22D3EE" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#22D3EE" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="azul" cx="45%" cy="115%" r="55%">
+      <stop offset="0" stop-color="#3B6BFF" stop-opacity="0.40"/>
+      <stop offset="1" stop-color="#3B6BFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="marca" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8E72FF"/>
+      <stop offset="0.55" stop-color="#4F8CFF"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="brilho" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.30"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="400" rx="28" fill="url(#fundo)"/>
+  <rect width="1280" height="400" rx="28" fill="url(#violeta)"/>
+  <rect width="1280" height="400" rx="28" fill="url(#ciano)"/>
+  <rect width="1280" height="400" rx="28" fill="url(#azul)"/>
+  <g transform="translate(150 110)">
+    <circle cx="90" cy="90" r="118" fill="#4F8CFF" opacity="0.16"/>
+    <rect width="180" height="180" rx="54" fill="url(#marca)"/>
+    <rect width="180" height="180" rx="54" fill="url(#brilho)"/>
+    <path fill="#FFFFFF" d="M90 42a27 27 0 0 1 14.3 49.9l8.2 35.3a6.5 6.5 0 0 1-6.3 7.8H73.8a6.5 6.5 0 0 1-6.3-7.8l8.2-35.3A27 27 0 0 1 90 42z"/>
+  </g>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" fill="#E8ECF8">
+    <text x="400" y="190" font-size="104" font-weight="800">Sigilo</text>
+    <text x="404" y="246" font-size="32" font-weight="500" fill="#A3ADC9">Seu cofre de senhas. Só seu.</text>
+    <text x="404" y="298" font-size="22" font-weight="600" fill="#67E3F0">Offline · AES-256-GCM · Argon2id · Biometria</text>
+  </g>
+</svg>
