@@ -148,7 +148,8 @@ class OnboardingViewModel(
 
                     RestoreResult.WrongPassword -> error = OnboardingError.WRONG_BACKUP_PASSWORD
 
-                    RestoreResult.InvalidFile -> error = OnboardingError.INVALID_BACKUP
+                    // TODO(1.1.0): NewerVersion merece mensagem própria ("atualize o app").
+                    RestoreResult.InvalidFile, RestoreResult.NewerVersion -> error = OnboardingError.INVALID_BACKUP
                 }
             } catch (_: IOException) {
                 error = OnboardingError.STORAGE

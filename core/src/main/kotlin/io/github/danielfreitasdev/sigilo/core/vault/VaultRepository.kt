@@ -1,10 +1,12 @@
 package io.github.danielfreitasdev.sigilo.core.vault
 
+import io.github.danielfreitasdev.sigilo.core.crypto.AesGcm
 import io.github.danielfreitasdev.sigilo.core.crypto.Argon2idFunction
 import io.github.danielfreitasdev.sigilo.core.crypto.BouncyCastleArgon2id
 import io.github.danielfreitasdev.sigilo.core.crypto.InvalidVaultFileException
 import io.github.danielfreitasdev.sigilo.core.crypto.KdfParams
 import io.github.danielfreitasdev.sigilo.core.crypto.ParsedVaultFile
+import io.github.danielfreitasdev.sigilo.core.crypto.UnsupportedVaultVersionException
 import io.github.danielfreitasdev.sigilo.core.crypto.VaultFile
 import io.github.danielfreitasdev.sigilo.core.crypto.VaultHeader
 import io.github.danielfreitasdev.sigilo.core.crypto.VaultIntegrityException
@@ -22,8 +24,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
 /** Uma alteração chegou depois de o cofre trancar (ex.: o bloqueio automático disparou no meio). */
 class VaultLockedException : IllegalStateException("o cofre está trancado")
@@ -52,12 +56,21 @@ sealed interface UnlockResult {
 
     /** Nem o arquivo principal nem a cópia anterior puderam ser lidos. */
     data object Damaged : UnlockResult
+
+    /**
+     * O cofre foi gravado por uma versão mais nova do Sigilo. Nada foi alterado em disco: o usuário
+     * precisa atualizar o app.
+     */
+    data object NewerVersion : UnlockResult
 }
 
 sealed interface RestoreResult {
     data class Success(val entryCount: Int) : RestoreResult
     data object WrongPassword : RestoreResult
     data object InvalidFile : RestoreResult
+
+    /** O backup foi gravado por uma versão mais nova do Sigilo; nada foi alterado. */
+    data object NewerVersion : RestoreResult
 }
 
 /**
@@ -87,6 +100,15 @@ class VaultRepository(
     private val _state = MutableStateFlow<VaultState>(VaultState.Loading)
     val state: StateFlow<VaultState> = _state.asStateFlow()
 
+    private val _revision = MutableStateFlow(0L)
+
+    /**
+     * Conta as gravações bem-sucedidas do cofre feitas por este repositório (começa em 0). Sobe a
+     * cada gravação, inclusive troca de senha mestra, restauração e recuperação pela cópia; não sobe
+     * quando a gravação falha. Serve para reagir a "o arquivo em disco mudou" (ex.: backup automático).
+     */
+    val revision: StateFlow<Long> = _revision.asStateFlow()
+
     /** Descobre se já existe um cofre. Chamado uma vez na abertura do app. */
     suspend fun initialize() = withContext(dispatcher) {
         mutex.withLock {
@@ -98,7 +120,7 @@ class VaultRepository(
         mutex.withLock {
             check(!storage.exists()) { "já existe um cofre neste aparelho" }
             val created = VaultFile.newHeader(password, kdfParams, random, argon2)
-            persist(Session(created.header, created.vaultKey, VaultContent()))
+            persistOrWipe(Session(created.header, created.vaultKey, VaultContent()), keepPrevious = true)
         }
     }
 
@@ -111,6 +133,8 @@ class VaultRepository(
     /** Abre o cofre com a chave devolvida pela biometria, sem passar pela senha mestra. */
     suspend fun unlockWithKey(vaultKey: ByteArray): UnlockResult = withContext(dispatcher) {
         mutex.withLock {
+            // Só AES-256: chave de outro tamanho não é deste cofre (e uma de 16 bytes viraria AES-128).
+            if (vaultKey.size != AesGcm.KEY_BYTES) return@withLock UnlockResult.KeyRejected
             openFromDisk(KeySource.EXTERNAL) { vaultKey.copyOf() }
         }
     }
@@ -124,6 +148,15 @@ class VaultRepository(
         session = null
         closing.vaultKey.fill(0)
         _state.value = VaultState.Locked
+    }
+
+    /**
+     * Os bytes de `vault.sgl` exatamente como estão em disco: o arquivo cifrado, que é o próprio
+     * backup e só abre com a senha mestra. Funciona com o cofre trancado ou aberto; `null` se não
+     * existe cofre.
+     */
+    suspend fun storedFile(): ByteArray? = withContext(dispatcher) {
+        mutex.withLock { storage.read() }
     }
 
     /** Cópia da chave do cofre, para a biometria guardar no hardware seguro do aparelho. */
@@ -189,7 +222,7 @@ class VaultRepository(
             }
             val rekeyed = VaultFile.newHeader(new, kdfParams, random, argon2)
             // Sem guardar a versão anterior: ela continuaria abrindo com a senha mestra antiga.
-            persist(Session(rekeyed.header, rekeyed.vaultKey, open.content), keepPrevious = false)
+            persistOrWipe(Session(rekeyed.header, rekeyed.vaultKey, open.content), keepPrevious = false)
             open.vaultKey.fill(0)
             true
         }
@@ -212,16 +245,24 @@ class VaultRepository(
             val restored = try {
                 val parsed = VaultFile.parse(backup)
                 val vaultKey = VaultFile.unwrapKey(parsed.header, password, argon2)
-                Session(parsed.header, vaultKey, decode(VaultFile.openPayload(parsed, vaultKey)))
+                val content = try {
+                    decode(VaultFile.openPayload(parsed, vaultKey))
+                } catch (e: Exception) {
+                    vaultKey.fill(0)
+                    throw e
+                }
+                Session(parsed.header, vaultKey, content)
             } catch (_: WrongPasswordException) {
                 return@withLock RestoreResult.WrongPassword
+            } catch (_: UnsupportedVaultVersionException) {
+                return@withLock RestoreResult.NewerVersion
             } catch (_: InvalidVaultFileException) {
                 return@withLock RestoreResult.InvalidFile
             } catch (_: VaultIntegrityException) {
                 return@withLock RestoreResult.InvalidFile
             }
             val previous = session
-            persist(restored, keepPrevious = false)
+            persistOrWipe(restored, keepPrevious = false)
             previous?.vaultKey?.fill(0)
             RestoreResult.Success(restored.content.entries.size)
         }
@@ -243,27 +284,41 @@ class VaultRepository(
     private fun openFromDisk(source: KeySource, keyFor: (VaultHeader) -> ByteArray): UnlockResult {
         val primary = storage.read()?.let { tryOpen(it, source, keyFor) } ?: OpenAttempt.Unreadable
         if (primary is OpenAttempt.Opened) return adopt(primary.session, recovered = false)
+        // A versão do conteúdo fica dentro da parte cifrada: se ela diz "mais nova", é verdade, e
+        // trocar o arquivo pela cópia anterior perderia o que a versão nova gravou. Nada mais é lido
+        // nem gravado. Já o byte de versão do cabeçalho é lido antes de qualquer autenticação: ali
+        // um bit trocado pelo armazenamento se parece com "versão mais nova", e só a cópia desempata.
+        if (primary is OpenAttempt.Newer && primary.authenticated) return UnlockResult.NewerVersion
 
         // O principal não abriu. Antes de culpar a senha, tenta a versão anterior: um bit trocado na
         // chave embrulhada do principal é indistinguível de "senha errada", e só a cópia desempata.
         val fallback = storage.readBackup()?.let { tryOpen(it, source, keyFor) }
         if (fallback is OpenAttempt.Opened) {
             // A cópia passa a ser igual ao arquivo recuperado; guardar o principal danificado não serve.
-            persist(fallback.session, keepPrevious = false)
+            val previous = session
+            persistOrWipe(fallback.session, keepPrevious = false)
+            previous?.vaultKey?.fill(0)
             return UnlockResult.Success(recoveredFromBackup = true)
         }
-        return (primary as? OpenAttempt.Rejected)?.result ?: (fallback as? OpenAttempt.Rejected)?.result ?: UnlockResult.Damaged
+        return (primary as? OpenAttempt.Rejected)?.result
+            ?: (fallback as? OpenAttempt.Rejected)?.result
+            ?: if (primary is OpenAttempt.Newer || fallback is OpenAttempt.Newer) UnlockResult.NewerVersion else UnlockResult.Damaged
     }
 
     private sealed interface OpenAttempt {
         class Opened(val session: Session) : OpenAttempt
         class Rejected(val result: UnlockResult) : OpenAttempt
         data object Unreadable : OpenAttempt
+
+        /** @property authenticated a versão veio de dentro do conteúdo cifrado, e não do cabeçalho em claro. */
+        class Newer(val authenticated: Boolean) : OpenAttempt
     }
 
     private fun tryOpen(file: ByteArray, source: KeySource, keyFor: (VaultHeader) -> ByteArray): OpenAttempt {
         val parsed: ParsedVaultFile = try {
             VaultFile.parse(file)
+        } catch (_: UnsupportedVaultVersionException) {
+            return OpenAttempt.Newer(authenticated = false)
         } catch (_: InvalidVaultFileException) {
             return OpenAttempt.Unreadable
         }
@@ -282,6 +337,9 @@ class VaultRepository(
                 KeySource.PASSWORD -> OpenAttempt.Unreadable
                 KeySource.EXTERNAL -> OpenAttempt.Rejected(UnlockResult.KeyRejected)
             }
+        } catch (_: UnsupportedVaultVersionException) {
+            vaultKey.fill(0)
+            OpenAttempt.Newer(authenticated = true)
         } catch (_: InvalidVaultFileException) {
             vaultKey.fill(0)
             OpenAttempt.Unreadable
@@ -311,19 +369,65 @@ class VaultRepository(
         }
     }
 
-    /** Grava em disco e só então publica: se a gravação falhar, o estado em memória não muda. */
+    /**
+     * Grava em disco e só então publica: se a gravação falhar, o estado em memória não muda.
+     *
+     * A memória acompanha sempre o disco. Se a gravação lançar depois de o arquivo novo já estar no
+     * lugar, a sessão nova é adotada mesmo assim: manter a antiga (outro cabeçalho, outra chave) faria
+     * a próxima alteração regravar o cofre com a senha mestra anterior.
+     */
     private fun persist(next: Session, keepPrevious: Boolean = true) {
-        storage.write(VaultFile.seal(next.header, next.vaultKey, encode(next.content), random), keepPrevious)
+        val sealed = VaultFile.seal(next.header, next.vaultKey, encode(next.content), random)
+        try {
+            storage.write(sealed, keepPrevious)
+        } catch (e: Exception) {
+            val landed = runCatching { storage.read() }.getOrNull()?.contentEquals(sealed) == true
+            if (!landed) throw e
+        }
         session = next
         _state.value = VaultState.Unlocked(next.content.entries)
+        _revision.value += 1
+    }
+
+    /** [persist] de uma sessão com chave nova: se nada foi gravado, a chave nova é zerada. */
+    private fun persistOrWipe(next: Session, keepPrevious: Boolean) {
+        try {
+            persist(next, keepPrevious)
+        } catch (e: Throwable) {
+            if (session !== next) next.vaultKey.fill(0)
+            throw e
+        }
     }
 
     private fun encode(content: VaultContent): ByteArray =
         json.encodeToString(VaultContent.serializer(), content).toByteArray(Charsets.UTF_8)
 
-    private fun decode(payload: ByteArray): VaultContent = try {
-        json.decodeFromString(VaultContent.serializer(), payload.toString(Charsets.UTF_8))
-    } catch (e: SerializationException) {
-        throw InvalidVaultFileException("conteúdo ilegível: ${e.javaClass.simpleName}")
+    /**
+     * Lê o conteúdo já decifrado (portanto autêntico). Confere a versão antes de decodificar: os
+     * campos desconhecidos são ignorados, então uma versão mais nova perderia em silêncio, na
+     * próxima gravação, tudo o que só ela conhece.
+     */
+    private fun decode(payload: ByteArray): VaultContent {
+        val content = try {
+            val tree = json.parseToJsonElement(payload.toString(Charsets.UTF_8)) as? JsonObject
+                ?: throw InvalidVaultFileException("conteúdo ilegível: não é um objeto")
+            val version = when (val field = tree["schemaVersion"]) {
+                null -> VaultContent.SCHEMA_VERSION
+                is JsonPrimitive -> field.intOrNull ?: throw InvalidVaultFileException("versão do conteúdo inválida")
+                else -> throw InvalidVaultFileException("versão do conteúdo inválida")
+            }
+            if (version > VaultContent.SCHEMA_VERSION) {
+                throw UnsupportedVaultVersionException("versão do conteúdo mais nova: $version")
+            }
+            json.decodeFromJsonElement(VaultContent.serializer(), tree)
+        } catch (e: IllegalArgumentException) {
+            // Inclui a SerializationException: JSON malformado ou campo com tipo inesperado.
+            throw InvalidVaultFileException("conteúdo ilegível: ${e.javaClass.simpleName}")
+        }
+        // Dois itens com o mesmo id só existem em arquivo fabricado, e editar um alteraria os dois.
+        if (content.entries.distinctBy { it.id }.size != content.entries.size) {
+            throw InvalidVaultFileException("itens com identificador repetido")
+        }
+        return content
     }
 }

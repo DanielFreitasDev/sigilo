@@ -3,6 +3,7 @@
 Leia as entradas relacionadas à tarefa. Os detalhes ficam em `docs/learning/`.
 
 ## Bugs e soluções
+- [Cópia de segurança velha ressuscitava a senha mestra antiga](docs/learning/bug-copia-ressuscita-senha-antiga.md) — com `keepPrevious = false` o `.bak` é apagado antes do rename; o arquivo fixo da 1.0.0 nunca é regerado.
 - [Backup vazio quando o cofre trancava durante a escolha da pasta](docs/learning/bug-backup-vazio-ao-trancar.md) — resultado de tela do sistema é tratado na Activity e vira aviso; nunca numa tela do Compose.
 
 ## Pegadinhas de ambiente, dependências e bibliotecas

@@ -83,7 +83,8 @@ class UnlockViewModel(
                         rejections++
                     }
 
-                    UnlockResult.Damaged, UnlockResult.KeyRejected -> {
+                    // TODO(1.1.0): NewerVersion merece mensagem própria ("atualize o app").
+                    UnlockResult.Damaged, UnlockResult.KeyRejected, UnlockResult.NewerVersion -> {
                         // Não foi um palpite errado: o arquivo é que não abre. Não conta como tentativa.
                         settings.resetFailedUnlocks()
                         error = UnlockError.Damaged
@@ -119,7 +120,9 @@ class UnlockViewModel(
                             error = UnlockError.BiometricInvalidated
                         }
 
-                        UnlockResult.Damaged, UnlockResult.WrongPassword -> error = UnlockError.Damaged
+                        // TODO(1.1.0): NewerVersion merece mensagem própria ("atualize o app").
+                        UnlockResult.Damaged, UnlockResult.WrongPassword, UnlockResult.NewerVersion ->
+                            error = UnlockError.Damaged
                     }
                 } catch (_: IOException) {
                     error = UnlockError.Storage

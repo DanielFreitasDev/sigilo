@@ -6,7 +6,14 @@ import java.security.SecureRandom
 import javax.crypto.AEADBadTagException
 
 /** O arquivo não é um cofre do Sigilo, está truncado ou é de uma versão que este app não conhece. */
-class InvalidVaultFileException(message: String) : Exception(message)
+open class InvalidVaultFileException(message: String) : Exception(message)
+
+/**
+ * O arquivo é de uma versão do Sigilo mais nova que esta (formato ou conteúdo). Não está corrompido:
+ * tratá-lo como danificado faria o app trocá-lo pela cópia anterior, ou apagar em silêncio os campos
+ * que esta versão não conhece.
+ */
+class UnsupportedVaultVersionException(message: String) : InvalidVaultFileException(message)
 
 /** A senha informada não abre este cofre. */
 class WrongPasswordException : Exception("senha incorreta")
@@ -84,8 +91,9 @@ object VaultFile {
         try {
             val magic = ByteArray(MAGIC.size).also(buffer::get)
             if (!magic.contentEquals(MAGIC)) throw InvalidVaultFileException("não é um cofre do Sigilo")
-            val version = buffer.get()
-            if (version != FORMAT_VERSION) throw InvalidVaultFileException("versão de formato não suportada: $version")
+            val version = buffer.get().toInt() and 0xFF
+            if (version > FORMAT_VERSION) throw UnsupportedVaultVersionException("versão de formato mais nova: $version")
+            if (version != FORMAT_VERSION.toInt()) throw InvalidVaultFileException("versão de formato inválida: $version")
             if (buffer.get() != KDF_ARGON2ID) throw InvalidVaultFileException("função de derivação desconhecida")
             val params =
                 KdfParams(memoryKiB = buffer.getInt(), iterations = buffer.getInt(), parallelism = buffer.getInt())

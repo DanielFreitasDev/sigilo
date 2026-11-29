@@ -1,10 +1,17 @@
 package io.github.danielfreitasdev.sigilo.core.vault
 
+import io.github.danielfreitasdev.sigilo.core.crypto.Argon2idFunction
+import io.github.danielfreitasdev.sigilo.core.crypto.BouncyCastleArgon2id
 import io.github.danielfreitasdev.sigilo.core.crypto.KdfParams
+import io.github.danielfreitasdev.sigilo.core.crypto.VaultFile
+import io.github.danielfreitasdev.sigilo.core.crypto.WrongPasswordException
 import io.github.danielfreitasdev.sigilo.core.model.EntryDetails
+import io.github.danielfreitasdev.sigilo.core.model.VaultContent
 import io.github.danielfreitasdev.sigilo.core.model.VaultEntry
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.SecureRandom
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -14,6 +21,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -40,13 +48,46 @@ class VaultRepositoryTest {
         }
     }
 
-    private fun repository(directory: Path = folder.root.toPath().resolve("cofre")) = VaultRepository(
-        storage = VaultStorage(directory),
-        dispatcher = StandardTestDispatcher(scope.testScheduler),
-        clock = clock,
-        // Parâmetros mínimos: o que se testa aqui é o comportamento do cofre, não o custo do Argon2id.
-        kdfParams = KdfParams(memoryKiB = KdfParams.MIN_MEMORY_KIB, iterations = 1, parallelism = 1)
-    )
+    // Parâmetros mínimos: o que se testa aqui é o comportamento do cofre, não o custo do Argon2id.
+    private val fast = KdfParams(memoryKiB = KdfParams.MIN_MEMORY_KIB, iterations = 1, parallelism = 1)
+
+    /** Chamado em cada ponto da gravação; os testes trocam para simular falha ou morte do processo. */
+    private var fault: (WriteStep) -> Unit = {}
+
+    /** O processo morreu: nada depois deste ponto roda, nem os tratamentos de exceção comuns. */
+    private class SimulatedCrash : Error("morte simulada do processo")
+
+    /** Argon2id espião: conta quantas derivações (as operações lentas) cada desbloqueio fez. */
+    private class CountingArgon2 : Argon2idFunction {
+        var calls = 0
+        override fun hash(password: ByteArray, salt: ByteArray, params: KdfParams, outputBytes: Int): ByteArray {
+            calls++
+            return BouncyCastleArgon2id.hash(password, salt, params, outputBytes)
+        }
+    }
+
+    private fun repository(directory: Path = folder.root.toPath().resolve("cofre"), argon2: Argon2idFunction = BouncyCastleArgon2id) =
+        VaultRepository(
+            storage = VaultStorage(directory) { step -> fault(step) },
+            dispatcher = StandardTestDispatcher(scope.testScheduler),
+            clock = clock,
+            kdfParams = fast,
+            argon2 = argon2
+        )
+
+    /** Um arquivo de cofre que abre com [master] e traz exatamente [json] como conteúdo. */
+    private fun fabricate(json: String): ByteArray {
+        val random = SecureRandom()
+        val created = VaultFile.newHeader(master.toCharArray(), fast, random, BouncyCastleArgon2id)
+        return VaultFile.seal(created.header, created.vaultKey, json.toByteArray(), random)
+    }
+
+    private fun opensWith(file: Path, password: String): Boolean = try {
+        VaultFile.unwrapKey(VaultFile.parse(Files.readAllBytes(file)).header, password.toCharArray(), BouncyCastleArgon2id)
+        true
+    } catch (_: WrongPasswordException) {
+        false
+    }
 
     private val vaultFile: Path get() = folder.root.toPath().resolve("cofre/vault.sgl")
     private val backupFile: Path get() = folder.root.toPath().resolve("cofre/vault.bak")
@@ -346,12 +387,256 @@ class VaultRepositoryTest {
     }
 
     @Test
-    fun `senha errada com principal integro nao recorre a copia`() = scope.runTest {
+    fun `senha errada com principal integro tambem tenta a copia e nao grava nada`() = scope.runTest {
         val repository = repository()
         repository.create(master.toCharArray())
         repository.addGlpi()
+        val main = Files.readAllBytes(vaultFile)
+        val backup = Files.readAllBytes(backupFile)
+        val counting = CountingArgon2()
 
-        assertEquals(UnlockResult.WrongPassword, repository().unlock("errada".toCharArray()))
+        assertEquals(UnlockResult.WrongPassword, repository(argon2 = counting).unlock("errada".toCharArray()))
+
+        // "Senha errada" no principal é indistinguível de chave embrulhada corrompida: a cópia é tentada.
+        assertEquals(2, counting.calls)
+        assertContentEquals(main, Files.readAllBytes(vaultFile))
+        assertContentEquals(backup, Files.readAllBytes(backupFile))
+    }
+
+    @Test
+    fun `morte do processo logo depois de gravar a troca de senha mestra nao ressuscita a senha antiga`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        repository.addEntry(EntryDetails("E-mail"), "Senha#9") // a cópia fica com a senha mestra atual
+        fault = { if (it == WriteStep.MAIN_REPLACED) throw SimulatedCrash() }
+
+        assertFailsWith<SimulatedCrash> {
+            repository.changeMasterPassword(master.toCharArray(), "nova senha mestra".toCharArray())
+        }
+        fault = {}
+
+        // Sem a correção, a cópia antiga ainda estaria aqui e o desbloqueio abaixo a usaria.
+        assertFalse(Files.exists(backupFile))
+        assertEquals(UnlockResult.WrongPassword, repository().unlock(master.toCharArray()))
+        val reopened = repository()
+        assertEquals(UnlockResult.Success(), reopened.unlock("nova senha mestra".toCharArray()))
+        assertEquals(listOf("GLPI", "E-mail"), entries(reopened).map { it.title })
+    }
+
+    @Test
+    fun `morte do processo logo depois de gravar a restauracao nao traz o cofre anterior de volta`() = scope.runTest {
+        val other = repository(folder.root.toPath().resolve("outro"))
+        other.create("senha do outro aparelho".toCharArray())
+        other.addEntry(EntryDetails("Do backup"), "Backup#1")
+        val backup = other.exportBackup()
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        repository.addEntry(EntryDetails("E-mail"), "Senha#9")
+        fault = { if (it == WriteStep.MAIN_REPLACED) throw SimulatedCrash() }
+
+        assertFailsWith<SimulatedCrash> { repository.restore(backup, "senha do outro aparelho".toCharArray()) }
+        fault = {}
+
+        assertEquals(UnlockResult.WrongPassword, repository().unlock(master.toCharArray()))
+        val reopened = repository()
+        assertEquals(UnlockResult.Success(), reopened.unlock("senha do outro aparelho".toCharArray()))
+        assertEquals(listOf("Do backup"), entries(reopened).map { it.title })
+    }
+
+    @Test
+    fun `depois de trocar a senha mestra nem o principal nem a copia abrem com a senha antiga`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        repository.addEntry(EntryDetails("E-mail"), "Senha#9")
+
+        assertTrue(repository.changeMasterPassword(master.toCharArray(), "nova senha mestra".toCharArray()))
+
+        assertFalse(opensWith(vaultFile, master))
+        assertFalse(opensWith(backupFile, master))
+        assertTrue(opensWith(vaultFile, "nova senha mestra"))
+        assertTrue(opensWith(backupFile, "nova senha mestra"))
+    }
+
+    @Test
+    fun `falha ao regravar a copia depois do principal nao desfaz a troca nem deixa copia velha`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        repository.addEntry(EntryDetails("E-mail"), "Senha#9")
+        var mainReplaced = false
+        fault = {
+            if (it == WriteStep.MAIN_REPLACED) mainReplaced = true
+            if (it == WriteStep.BACKUP_TEMP_WRITTEN && mainReplaced) throw IOException("disco cheio")
+        }
+
+        assertTrue(repository.changeMasterPassword(master.toCharArray(), "nova senha mestra".toCharArray()))
+        fault = {}
+
+        val names = Files.list(vaultFile.parent).use { files -> files.map { it.fileName.toString() }.toList() }
+        assertEquals(listOf("vault.sgl"), names)
+        assertEquals(UnlockResult.WrongPassword, repository().unlock(master.toCharArray()))
+        assertEquals(UnlockResult.Success(), repository().unlock("nova senha mestra".toCharArray()))
+    }
+
+    @Test
+    fun `gravacao que falha depois de o arquivo novo estar no lugar deixa memoria e disco iguais`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        fault = { if (it == WriteStep.MAIN_REPLACED) throw IOException("falha depois do rename") }
+
+        // O arquivo novo já está em disco: a troca vale, e a memória passa a usar a chave nova.
+        assertTrue(repository.changeMasterPassword(master.toCharArray(), "nova senha mestra".toCharArray()))
+        fault = {}
+        repository.addEntry(EntryDetails("E-mail"), "Senha#9")
+
+        // Se a memória tivesse ficado com o cabeçalho antigo, esta gravação teria trazido a senha antiga de volta.
+        assertEquals(UnlockResult.WrongPassword, repository().unlock(master.toCharArray()))
+        val reopened = repository()
+        assertEquals(UnlockResult.Success(), reopened.unlock("nova senha mestra".toCharArray()))
+        assertEquals(2, entries(reopened).size)
+    }
+
+    @Test
+    fun `cofre e copia de versao de formato mais nova ficam intactos`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        repository.addEntry(EntryDetails("E-mail"), "Senha#9")
+        val key = assertNotNull(repository.copyOfVaultKey())
+        val newer = Files.readAllBytes(vaultFile).also { it[4] = 2 }
+        val newerBackup = Files.readAllBytes(backupFile).also { it[4] = 2 }
+        Files.write(vaultFile, newer)
+        Files.write(backupFile, newerBackup)
+
+        assertEquals(UnlockResult.NewerVersion, repository().unlock(master.toCharArray()))
+        assertEquals(UnlockResult.NewerVersion, repository().unlockWithKey(key))
+        assertEquals(RestoreResult.NewerVersion, repository.restore(newer, master.toCharArray()))
+
+        assertContentEquals(newer, Files.readAllBytes(vaultFile))
+        assertContentEquals(newerBackup, Files.readAllBytes(backupFile))
+    }
+
+    @Test
+    fun `byte de versao corrompido no principal e recuperado pela copia integra`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        repository.addEntry(EntryDetails("E-mail"), "Senha#9")
+        // O byte de versão é lido antes de qualquer autenticação: um bit trocado ali não pode
+        // trancar o dono do lado de fora enquanto a cópia anterior abre.
+        Files.write(vaultFile, Files.readAllBytes(vaultFile).also { it[4] = 3 })
+
+        val reopened = repository()
+        assertEquals(UnlockResult.WrongPassword, reopened.unlock("senha errada".toCharArray()))
+        assertEquals(UnlockResult.Success(recoveredFromBackup = true), reopened.unlock(master.toCharArray()))
+
+        assertEquals(listOf("GLPI"), entries(reopened).map { it.title })
+        assertTrue(opensWith(vaultFile, master))
+    }
+
+    @Test
+    fun `conteudo de versao mais nova nao e aberto nem regravado`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        repository.addEntry(EntryDetails("E-mail"), "Senha#9")
+        // Uma versão futura com um campo que esta não conhece: abrir e regravar o apagaria.
+        val newer = fabricate("""{"schemaVersion":2,"entries":[],"campoDoFuturo":"valor"}""")
+        Files.write(vaultFile, newer)
+        val backup = Files.readAllBytes(backupFile)
+
+        assertEquals(UnlockResult.NewerVersion, repository().unlock(master.toCharArray()))
+        assertEquals(RestoreResult.NewerVersion, repository.restore(newer, master.toCharArray()))
+
+        assertContentEquals(newer, Files.readAllBytes(vaultFile))
+        assertContentEquals(backup, Files.readAllBytes(backupFile))
+        assertEquals(2, entries(repository).size)
+    }
+
+    @Test
+    fun `chave biometrica de tamanho errado e recusada sem derrubar o app`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        val key = assertNotNull(repository.copyOfVaultKey())
+        repository.lock()
+
+        // 16 bytes da chave verdadeira seriam uma chave AES-128 válida para a JVM.
+        for (size in listOf(0, 16, 20, 33)) {
+            assertEquals(UnlockResult.KeyRejected, repository.unlockWithKey(key.copyOf(size)), "chave de $size bytes")
+            assertEquals(VaultState.Locked, repository.state.value)
+        }
+        assertEquals(UnlockResult.Success(), repository.unlockWithKey(key))
+    }
+
+    @Test
+    fun `arquivo com dois itens de mesmo id e recusado`() = scope.runTest {
+        val entry = VaultEntry(id = "repetido", title = "A", password = "a#1", passwordSince = 1, createdAt = 1, updatedAt = 1)
+        val json = kotlinx.serialization.json.Json.encodeToString(
+            VaultContent.serializer(),
+            VaultContent(entries = listOf(entry, entry.copy(title = "B")))
+        )
+        val duplicated = fabricate(json)
+
+        val repository = repository(folder.root.toPath().resolve("novo"))
+        repository.initialize()
+        assertEquals(RestoreResult.InvalidFile, repository.restore(duplicated, master.toCharArray()))
+
+        Files.createDirectories(vaultFile.parent)
+        Files.write(vaultFile, duplicated)
+        assertEquals(UnlockResult.Damaged, repository().unlock(master.toCharArray()))
+    }
+
+    @Test
+    fun `revisao sobe a cada gravacao bem sucedida e so nelas`() = scope.runTest {
+        val other = repository(folder.root.toPath().resolve("outro"))
+        other.create(master.toCharArray())
+        val backup = other.exportBackup()
+        val repository = repository()
+        assertEquals(0L, repository.revision.value)
+
+        repository.create(master.toCharArray())
+        assertEquals(1L, repository.revision.value)
+        val entry = repository.addGlpi()
+        repository.changePassword(entry.id, "Segunda#2")
+        assertEquals(3L, repository.revision.value)
+
+        fault = { if (it == WriteStep.BACKUP_TEMP_WRITTEN) throw IOException("disco cheio") }
+        assertFailsWith<IOException> { repository.addEntry(EntryDetails("E-mail"), "Senha#9") }
+        fault = {}
+        assertEquals(3L, repository.revision.value)
+        assertFalse(repository.changeMasterPassword("errada".toCharArray(), "nova".toCharArray()))
+        assertEquals(3L, repository.revision.value)
+
+        assertTrue(repository.changeMasterPassword(master.toCharArray(), "nova senha mestra".toCharArray()))
+        assertEquals(4L, repository.revision.value)
+        assertEquals(RestoreResult.Success(entryCount = 0), repository.restore(backup, master.toCharArray()))
+        assertEquals(5L, repository.revision.value)
+        repository.lock()
+        repository.unlock(master.toCharArray())
+        assertEquals(5L, repository.revision.value)
+    }
+
+    @Test
+    fun `arquivo guardado devolve os bytes de disco com o cofre aberto ou trancado`() = scope.runTest {
+        val repository = repository()
+        repository.initialize()
+        assertNull(repository.storedFile())
+
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        assertContentEquals(Files.readAllBytes(vaultFile), repository.storedFile())
+
+        repository.lock()
+        val locked = assertNotNull(repository.storedFile())
+        assertContentEquals(Files.readAllBytes(vaultFile), locked)
+        // É o próprio backup: restaura em outro aparelho com a senha mestra.
+        val newPhone = repository(folder.root.toPath().resolve("novo"))
+        assertEquals(RestoreResult.Success(entryCount = 1), newPhone.restore(locked, master.toCharArray()))
     }
 
     @Test

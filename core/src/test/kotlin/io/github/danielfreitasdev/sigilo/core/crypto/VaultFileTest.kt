@@ -66,11 +66,14 @@ class VaultFileTest {
 
         for (position in file.indices) {
             val tampered = file.copyOf().also { it[position] = (it[position].toInt() xor 0x01).toByte() }
-            val opened = runCatching {
+            val failure = runCatching {
                 // Usa a chave verdadeira: mesmo quem já tem a chave não pode aceitar arquivo adulterado.
                 VaultFile.openPayload(VaultFile.parse(tampered), created.vaultKey)
-            }
-            assertTrue(opened.isFailure, "byte $position adulterado foi aceito")
+            }.exceptionOrNull()
+            assertTrue(
+                failure is InvalidVaultFileException || failure is VaultIntegrityException,
+                "byte $position adulterado: $failure"
+            )
         }
     }
 
@@ -81,11 +84,16 @@ class VaultFileTest {
 
         for (position in 0 until headerSize) {
             val tampered = file.copyOf().also { it[position] = (it[position].toInt() xor 0x01).toByte() }
-            val opened = runCatching {
+            val failure = runCatching {
                 val parsed = VaultFile.parse(tampered)
                 VaultFile.openPayload(parsed, VaultFile.unwrapKey(parsed.header, password, BouncyCastleArgon2id))
-            }
-            assertTrue(opened.isFailure, "cabeçalho adulterado no byte $position foi aceito")
+            }.exceptionOrNull()
+            assertTrue(
+                failure is InvalidVaultFileException ||
+                    failure is WrongPasswordException ||
+                    failure is VaultIntegrityException,
+                "cabeçalho adulterado no byte $position: $failure"
+            )
         }
     }
 
@@ -111,11 +119,22 @@ class VaultFileTest {
     }
 
     @Test
-    fun `versao de formato desconhecida e recusada`() {
+    fun `versao de formato mais nova e recusada como versao nao suportada`() {
         val (_, file) = newFile()
-        file[4] = 2
 
-        assertFailsWith<InvalidVaultFileException> { VaultFile.parse(file) }
+        for (version in listOf(2, 0x7F, 0xFF)) {
+            file[4] = version.toByte()
+            assertFailsWith<UnsupportedVaultVersionException>("versão $version") { VaultFile.parse(file) }
+        }
+    }
+
+    @Test
+    fun `versao de formato zero e arquivo invalido e nao versao mais nova`() {
+        val (_, file) = newFile()
+        file[4] = 0
+
+        val failure = assertFailsWith<InvalidVaultFileException> { VaultFile.parse(file) }
+        assertFalse(failure is UnsupportedVaultVersionException)
     }
 
     @Test
