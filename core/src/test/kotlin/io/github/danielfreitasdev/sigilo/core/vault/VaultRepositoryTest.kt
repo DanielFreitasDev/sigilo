@@ -654,6 +654,110 @@ class VaultRepositoryTest {
         assertEquals(VaultState.Missing, fresh.state.value)
     }
 
+    private fun corruptLastByte(file: Path) = Files.write(
+        file,
+        Files.readAllBytes(file).also {
+            it[it.size - 1] =
+                (it.last().toInt() xor 1).toByte()
+        }
+    )
+
+    private fun fileNames(): List<String> = Files.list(vaultFile.parent).use { files ->
+        files.map { it.fileName.toString() }.sorted().toList()
+    }
+
+    @Test
+    fun `morte do processo durante a recuperacao pela copia nao perde o cofre`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        repository.addEntry(EntryDetails("E-mail"), "Senha#9")
+        corruptLastByte(vaultFile)
+        fault = { if (it == WriteStep.MAIN_ABOUT_TO_BE_REPLACED) throw SimulatedCrash() }
+
+        assertFailsWith<SimulatedCrash> { repository().unlock(master.toCharArray()) }
+        fault = {}
+
+        // A cópia é a única versão boa até o principal ser trocado: ela tem de estar lá, e abrir.
+        assertTrue(Files.exists(backupFile))
+        val reopened = repository()
+        assertEquals(UnlockResult.Success(recoveredFromBackup = true), reopened.unlock(master.toCharArray()))
+        assertEquals(listOf("GLPI"), entries(reopened).map { it.title })
+    }
+
+    @Test
+    fun `falha de gravacao durante a recuperacao pela copia deixa a copia para a proxima tentativa`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        repository.addEntry(EntryDetails("E-mail"), "Senha#9")
+        corruptLastByte(vaultFile)
+        fault = { if (it == WriteStep.MAIN_ABOUT_TO_BE_REPLACED) throw IOException("erro de E/S ao trocar o arquivo") }
+
+        val failing = repository()
+        assertFailsWith<IOException> { failing.unlock(master.toCharArray()) }
+        assertEquals(VaultState.Loading, failing.state.value)
+        fault = {}
+
+        val reopened = repository()
+        assertEquals(UnlockResult.Success(recoveredFromBackup = true), reopened.unlock(master.toCharArray()))
+        assertEquals(listOf("GLPI"), entries(reopened).map { it.title })
+    }
+
+    @Test
+    fun `recuperacao pela copia conserta o principal e deixa a copia como estava`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        repository.addEntry(EntryDetails("E-mail"), "Senha#9")
+        val backup = Files.readAllBytes(backupFile)
+        corruptLastByte(vaultFile)
+
+        assertEquals(UnlockResult.Success(recoveredFromBackup = true), repository().unlock(master.toCharArray()))
+
+        assertContentEquals(backup, Files.readAllBytes(backupFile))
+        assertEquals(listOf("vault.bak", "vault.sgl"), fileNames())
+        val reopened = repository()
+        assertEquals(UnlockResult.Success(), reopened.unlock(master.toCharArray()))
+        assertEquals(listOf("GLPI"), entries(reopened).map { it.title })
+    }
+
+    @Test
+    fun `morte do processo antes de gravar a troca de senha mestra deixa a senha antiga valendo sozinha`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        repository.addEntry(EntryDetails("E-mail"), "Senha#9")
+        fault = { if (it == WriteStep.MAIN_ABOUT_TO_BE_REPLACED) throw SimulatedCrash() }
+
+        assertFailsWith<SimulatedCrash> {
+            repository.changeMasterPassword(master.toCharArray(), "nova senha mestra".toCharArray())
+        }
+        fault = {}
+
+        // A troca não aconteceu: vale a senha antiga, com o conteúdo inteiro, e a nova não abre nada.
+        assertFalse(Files.exists(backupFile))
+        assertEquals(UnlockResult.WrongPassword, repository().unlock("nova senha mestra".toCharArray()))
+        val reopened = repository()
+        assertEquals(UnlockResult.Success(), reopened.unlock(master.toCharArray()))
+        assertEquals(listOf("GLPI", "E-mail"), entries(reopened).map { it.title })
+    }
+
+    @Test
+    fun `morte do processo antes de gravar uma alteracao comum deixa o cofre como estava`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        fault = { if (it == WriteStep.MAIN_ABOUT_TO_BE_REPLACED) throw SimulatedCrash() }
+
+        assertFailsWith<SimulatedCrash> { repository.addEntry(EntryDetails("E-mail"), "Senha#9") }
+        fault = {}
+
+        val reopened = repository()
+        assertEquals(UnlockResult.Success(), reopened.unlock(master.toCharArray()))
+        assertEquals(listOf("GLPI"), entries(reopened).map { it.title })
+    }
+
     @Test
     fun `nao sobra arquivo temporario depois de gravar`() = scope.runTest {
         val repository = repository()

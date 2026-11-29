@@ -14,11 +14,35 @@ import java.nio.file.StandardOpenOption.WRITE
 
 /** Pontos de uma gravação em que os testes simulam falha ou morte do processo. */
 internal enum class WriteStep {
+    /**
+     * O arquivo novo está inteiro no temporário e a cópia de segurança já recebeu o tratamento
+     * pedido (mantida, apagada ou intacta): o próximo passo é assumir o lugar de `vault.sgl`.
+     */
+    MAIN_ABOUT_TO_BE_REPLACED,
+
     /** O arquivo novo acabou de assumir o lugar de `vault.sgl`. */
     MAIN_REPLACED,
 
     /** A cópia de segurança nova foi escrita no temporário e está para assumir `vault.bak`. */
     BACKUP_TEMP_WRITTEN
+}
+
+/** O que uma gravação faz com a cópia de segurança (`vault.bak`). */
+enum class PreviousVersion {
+    /** Dia a dia: o arquivo que está sendo substituído vira a cópia de segurança. */
+    KEEP,
+
+    /**
+     * Troca de senha mestra ou restauração: a cópia antiga ainda abriria com a senha antiga, então
+     * é apagada ANTES de o arquivo novo assumir o lugar, e depois regravada igual ao arquivo novo.
+     */
+    DISCARD,
+
+    /**
+     * Recuperação: o arquivo principal está danificado e a cópia é a única versão boa. Ela não é
+     * tocada, nem antes nem depois: tem o mesmo conteúdo e a mesma senha do arquivo que entra.
+     */
+    UNTOUCHED
 }
 
 /**
@@ -44,30 +68,34 @@ class VaultStorage internal constructor(private val directory: Path, private val
     fun readBackup(): ByteArray? = readOrNull(backup)
 
     /**
-     * @param keepPrevious `true` no dia a dia: a versão anterior vira a cópia de segurança. `false`
-     * quando a versão anterior não pode sobreviver (troca de senha mestra ou restauração: ela ainda
-     * abriria com a senha antiga) ou não presta (estava corrompida): a cópia passa a ser igual ao
-     * arquivo novo.
+     * Com [PreviousVersion.DISCARD], a cópia antiga é apagada ANTES de o arquivo novo assumir o
+     * lugar. Se o processo morresse entre os dois passos com a cópia antiga ainda lá, o próximo
+     * desbloqueio com a senha antiga veria "senha errada" no principal, abriria a cópia e a gravaria
+     * por cima: a troca de senha seria desfeita em silêncio.
      *
-     * Com `false`, a cópia antiga é apagada ANTES de o arquivo novo assumir o lugar. Se o processo
-     * morresse entre os dois passos com a cópia antiga ainda lá, o próximo desbloqueio com a senha
-     * antiga veria "senha errada" no principal, abriria a cópia e a gravaria por cima: a troca de
-     * senha seria desfeita em silêncio.
+     * Com [PreviousVersion.UNTOUCHED] vale o contrário: enquanto o principal danificado não for
+     * substituído, a cópia é o único arquivo que abre. Apagá-la antes deixaria o cofre inteiro num
+     * temporário que ninguém lê, à mercê de uma queda de energia.
      */
-    fun write(bytes: ByteArray, keepPrevious: Boolean = true) {
+    fun write(bytes: ByteArray, previous: PreviousVersion = PreviousVersion.KEEP) {
         Files.createDirectories(directory)
         writeDurably(temp, bytes)
-        if (keepPrevious) {
-            readOrNull(main)?.let(::replaceBackup)
-        } else {
-            Files.deleteIfExists(backupTemp)
-            Files.deleteIfExists(backup)
-            syncDirectory()
+        when (previous) {
+            PreviousVersion.KEEP -> readOrNull(main)?.let(::replaceBackup)
+
+            PreviousVersion.DISCARD -> {
+                Files.deleteIfExists(backupTemp)
+                Files.deleteIfExists(backup)
+                syncDirectory()
+            }
+
+            PreviousVersion.UNTOUCHED -> Unit
         }
+        reached(WriteStep.MAIN_ABOUT_TO_BE_REPLACED)
         Files.move(temp, main, ATOMIC_MOVE, REPLACE_EXISTING)
         syncDirectory()
         reached(WriteStep.MAIN_REPLACED)
-        if (!keepPrevious) refreshBackupAfterMain(bytes)
+        if (previous == PreviousVersion.DISCARD) refreshBackupAfterMain(bytes)
     }
 
     fun delete() {

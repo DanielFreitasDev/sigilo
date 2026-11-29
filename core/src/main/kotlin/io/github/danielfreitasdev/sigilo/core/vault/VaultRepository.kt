@@ -120,7 +120,7 @@ class VaultRepository(
         mutex.withLock {
             check(!storage.exists()) { "já existe um cofre neste aparelho" }
             val created = VaultFile.newHeader(password, kdfParams, random, argon2)
-            persistOrWipe(Session(created.header, created.vaultKey, VaultContent()), keepPrevious = true)
+            persistOrWipe(Session(created.header, created.vaultKey, VaultContent()), PreviousVersion.KEEP)
         }
     }
 
@@ -222,7 +222,7 @@ class VaultRepository(
             }
             val rekeyed = VaultFile.newHeader(new, kdfParams, random, argon2)
             // Sem guardar a versão anterior: ela continuaria abrindo com a senha mestra antiga.
-            persistOrWipe(Session(rekeyed.header, rekeyed.vaultKey, open.content), keepPrevious = false)
+            persistOrWipe(Session(rekeyed.header, rekeyed.vaultKey, open.content), PreviousVersion.DISCARD)
             open.vaultKey.fill(0)
             true
         }
@@ -262,7 +262,7 @@ class VaultRepository(
                 return@withLock RestoreResult.InvalidFile
             }
             val previous = session
-            persistOrWipe(restored, keepPrevious = false)
+            persistOrWipe(restored, PreviousVersion.DISCARD)
             previous?.vaultKey?.fill(0)
             RestoreResult.Success(restored.content.entries.size)
         }
@@ -283,7 +283,7 @@ class VaultRepository(
 
     private fun openFromDisk(source: KeySource, keyFor: (VaultHeader) -> ByteArray): UnlockResult {
         val primary = storage.read()?.let { tryOpen(it, source, keyFor) } ?: OpenAttempt.Unreadable
-        if (primary is OpenAttempt.Opened) return adopt(primary.session, recovered = false)
+        if (primary is OpenAttempt.Opened) return adopt(primary.session)
         // A versão do conteúdo fica dentro da parte cifrada: se ela diz "mais nova", é verdade, e
         // trocar o arquivo pela cópia anterior perderia o que a versão nova gravou. Nada mais é lido
         // nem gravado. Já o byte de versão do cabeçalho é lido antes de qualquer autenticação: ali
@@ -294,9 +294,9 @@ class VaultRepository(
         // chave embrulhada do principal é indistinguível de "senha errada", e só a cópia desempata.
         val fallback = storage.readBackup()?.let { tryOpen(it, source, keyFor) }
         if (fallback is OpenAttempt.Opened) {
-            // A cópia passa a ser igual ao arquivo recuperado; guardar o principal danificado não serve.
+            // A cópia é a única versão boa: só o principal danificado é substituído, e ela fica intacta.
             val previous = session
-            persistOrWipe(fallback.session, keepPrevious = false)
+            persistOrWipe(fallback.session, PreviousVersion.UNTOUCHED)
             previous?.vaultKey?.fill(0)
             return UnlockResult.Success(recoveredFromBackup = true)
         }
@@ -346,11 +346,11 @@ class VaultRepository(
         }
     }
 
-    private fun adopt(opened: Session, recovered: Boolean): UnlockResult {
+    private fun adopt(opened: Session): UnlockResult {
         session?.vaultKey?.fill(0)
         session = opened
         _state.value = VaultState.Unlocked(opened.content.entries)
-        return UnlockResult.Success(recovered)
+        return UnlockResult.Success()
     }
 
     private suspend fun mutateEntry(id: String, transform: (VaultEntry) -> VaultEntry): VaultEntry = mutate { content ->
@@ -376,10 +376,10 @@ class VaultRepository(
      * lugar, a sessão nova é adotada mesmo assim: manter a antiga (outro cabeçalho, outra chave) faria
      * a próxima alteração regravar o cofre com a senha mestra anterior.
      */
-    private fun persist(next: Session, keepPrevious: Boolean = true) {
+    private fun persist(next: Session, previous: PreviousVersion = PreviousVersion.KEEP) {
         val sealed = VaultFile.seal(next.header, next.vaultKey, encode(next.content), random)
         try {
-            storage.write(sealed, keepPrevious)
+            storage.write(sealed, previous)
         } catch (e: Exception) {
             val landed = runCatching { storage.read() }.getOrNull()?.contentEquals(sealed) == true
             if (!landed) throw e
@@ -390,9 +390,9 @@ class VaultRepository(
     }
 
     /** [persist] de uma sessão com chave nova: se nada foi gravado, a chave nova é zerada. */
-    private fun persistOrWipe(next: Session, keepPrevious: Boolean) {
+    private fun persistOrWipe(next: Session, previous: PreviousVersion) {
         try {
-            persist(next, keepPrevious)
+            persist(next, previous)
         } catch (e: Throwable) {
             if (session !== next) next.vaultKey.fill(0)
             throw e
