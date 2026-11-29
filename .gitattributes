@@ -1,0 +1,6 @@
+# Finais de linha por tipo de arquivo, iguais em qualquer sistema.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary
+*.ttf binary
