@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
@@ -58,6 +59,11 @@ class MainActivity : ComponentActivity() {
         // Até as preferências carregarem, vale o padrão seguro: sem captura de tela e sem prévia do
         // app na lista de recentes.
         if (AppSettings.DEFAULT_BLOCK_SCREENSHOTS) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+
+        // A prévia na lista de recentes fica sempre escondida, mesmo com as capturas liberadas nos
+        // Ajustes: o Android a fotografa quando o app sai da frente, antes de o cofre trancar, e ela
+        // continuaria mostrando o cofre aberto. No Android 12 só o bloqueio de capturas a esconde.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
 
         // Só na primeira criação: ao girar a tela, o mesmo intent voltaria a ser entregue.
         if (savedInstanceState == null) receiveBackupFile(intent)

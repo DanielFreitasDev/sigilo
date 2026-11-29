@@ -280,7 +280,7 @@
     <string name="settings_auto_lock_immediately">Imediatamente</string>
     <string name="settings_clipboard">Limpar área de transferência</string>
     <string name="settings_screenshots">Bloquear capturas de tela</string>
-    <string name="settings_screenshots_text">Também esconde o app na lista de recentes.</string>
+    <string name="settings_screenshots_text">Impede que outros apps fotografem ou gravem as telas do Sigilo.</string>
     <string name="settings_master_password">Trocar senha mestra</string>
     <string name="settings_master_password_text">Gera também uma chave nova para o cofre.</string>
     <string name="settings_section_backup">Backup e troca de aparelho</string>
