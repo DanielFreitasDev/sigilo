@@ -1,10 +1,13 @@
 package io.github.danielfreitasdev.sigilo.ui.unlock
 
+import android.app.Activity
 import android.app.Application
 import android.os.Looper
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import io.github.danielfreitasdev.sigilo.AppNotice
 import io.github.danielfreitasdev.sigilo.core.crypto.KdfParams
 import io.github.danielfreitasdev.sigilo.core.vault.UnlockResult
@@ -23,6 +26,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,9 +58,8 @@ class UnlockLockoutTest {
     private val argon2 = GatedArgon2id()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val notices = MutableStateFlow<AppNotice?>(null)
-    private val settings by lazy {
-        SettingsRepository(PreferenceDataStoreFactory.create(scope = ioScope) { folder.root.resolve("s.preferences_pb") })
-    }
+    private val store by lazy { HeldStore(PreferenceDataStoreFactory.create(scope = ioScope) { folder.root.resolve("s.preferences_pb") }) }
+    private val settings by lazy { SettingsRepository(store) }
     private val biometrics by lazy { FakeBiometrics().also { it.settings = settings } }
     private val vault by lazy {
         VaultRepository(
@@ -111,6 +114,80 @@ class UnlockLockoutTest {
         AutoLocker(vault, settings, ioScope, clock) { true },
         notices
     )
+
+    /** Preferências de verdade, com a gravação podendo ser segurada logo depois de feita. */
+    private class HeldStore(private val real: DataStore<Preferences>) : DataStore<Preferences> {
+        @Volatile private var gate: CompletableDeferred<Unit>? = null
+        private val written = CompletableDeferred<Unit>()
+
+        override val data get() = real.data
+
+        val holding get() = written.isCompleted
+
+        fun hold() {
+            gate = CompletableDeferred()
+        }
+
+        fun release() = gate?.complete(Unit)
+
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+            val result = real.updateData(transform)
+            gate?.let { held ->
+                written.complete(Unit)
+                held.await()
+                gate = null
+            }
+            return result
+        }
+    }
+
+    @Test
+    fun `pedido de trancar enquanto a tentativa e contada deixa o cofre trancado`() {
+        runBlocking {
+            vault.create(master.toCharArray())
+            vault.lock()
+        }
+        val viewModel = unlockViewModel()
+        pumpUntil("as preferências") { viewModel.settingsLoaded }
+        viewModel.password.setTextAndPlaceCursorAtEnd(master)
+        store.hold()
+
+        viewModel.unlockWithPassword()
+        pumpUntil("a tentativa ser gravada") { store.holding }
+        // A tela apaga com a tentativa já contada e a senha ainda por conferir.
+        runBlocking { vault.lock() }
+        store.release()
+        pumpUntil("a tentativa terminar") { !viewModel.busy }
+        settle()
+
+        assertIs<VaultState.Locked>(vault.state.value)
+        assertNull(viewModel.error)
+        assertEquals(0, attempts(), "a senha estava certa: a tentativa não fica contada")
+    }
+
+    @Test
+    fun `pedido de trancar com o pedido de digital aberto deixa o cofre trancado`() {
+        runBlocking {
+            vault.create(master.toCharArray())
+            biometrics.enroll(Activity(), checkNotNull(vault.copyOfVaultKey()))
+            vault.lock()
+        }
+        val viewModel = unlockViewModel()
+        val touch = CompletableDeferred<Unit>()
+        biometrics.promptGate = touch
+
+        viewModel.unlockWithBiometrics(Activity())
+        pumpUntil("o pedido de digital abrir") { biometrics.promptOpened.isCompleted }
+        // A tela apaga com o pedido de digital aberto; o dono toca no sensor depois.
+        runBlocking { vault.lock() }
+        touch.complete(Unit)
+        settle()
+        pumpUntil("o pedido terminar") { !viewModel.busy }
+        settle()
+
+        assertIs<VaultState.Locked>(vault.state.value)
+        assertNull(viewModel.error)
+    }
 
     @Test
     fun `com espera a cumprir a senha certa nao abre o cofre nem com as preferencias ainda por ler`() {

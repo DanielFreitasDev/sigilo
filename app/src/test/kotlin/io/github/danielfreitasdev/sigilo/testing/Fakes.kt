@@ -27,6 +27,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
 
 /** Relógio que o teste adianta à mão. */
 class MutableClock(var now: Instant = Instant.parse("2026-11-29T12:00:00Z")) : Clock() {
@@ -81,6 +82,12 @@ class FakeBiometrics(var availability: BiometricAvailability = BiometricAvailabi
     var storedKey: ByteArray? = null
     var prompts = 0
 
+    /** Com um valor, o pedido de digital fica aberto até ele ser completado (o dono ainda não tocou). */
+    @Volatile var promptGate: CompletableDeferred<Unit>? = null
+
+    /** Completado quando um pedido de digital chega e fica esperando o [promptGate]. */
+    val promptOpened = CompletableDeferred<Unit>()
+
     override fun availability() = availability
 
     override suspend fun enroll(activity: Activity, vaultKey: ByteArray): BiometricEnrollResult {
@@ -93,6 +100,10 @@ class FakeBiometrics(var availability: BiometricAvailability = BiometricAvailabi
 
     override suspend fun unlock(activity: Activity): BiometricUnlockResult {
         prompts++
+        promptGate?.let { gate ->
+            promptOpened.complete(Unit)
+            gate.await()
+        }
         val key = storedKey ?: return BiometricUnlockResult.Invalidated
         return if (fingerAccepted) BiometricUnlockResult.Unlocked(key.copyOf()) else BiometricUnlockResult.Cancelled
     }
