@@ -43,7 +43,12 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
 
       - name: Verificar
-        run: ./gradlew spotlessCheck :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+        # Com gradle/verification-metadata.xml no repositório o Gradle confere o SHA-256 de cada
+        # dependência e plugin (modo estrito, o padrão). Uma dependência nova ou com conteúdo diferente
+        # derruba o build aqui; veja como atualizar o arquivo no README.
+        # O assembleDebugAndroidTest só compila os testes de aparelho: garante que o classpath deles
+        # também está coberto pela verificação.
+        run: ./gradlew spotlessCheck :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
 
       # O build de release passa pelo R8, que encolhe e renomeia o código: um erro nas regras dele
       # só aparece aqui. Sem a chave de assinatura (que não fica no repositório), o APK sai sem
