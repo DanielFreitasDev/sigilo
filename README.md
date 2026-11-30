@@ -313,4 +313,5 @@ Somente versões estáveis, conferidas no Maven oficial em 29/11/2026.
 Componentes de terceiros: Jetpack Compose, AndroidX, Kotlin e kotlinx (Apache 2.0); Bouncy Castle,
 argon2kt e zxcvbn4j (MIT); Haze (Apache 2.0); dicionários em português do zxcvbn-ts (MIT, com palavras
 comuns derivadas do OpenSubtitles via OPUS, ODC-BY); fontes Fraunces, Manrope e JetBrains Mono (SIL
-OFL 1.1). Os textos das licenças das fontes e dos dicionários estão em [licenses/](licenses/).
+OFL 1.1); Protocol Buffers, embutido no DataStore (BSD de 3 cláusulas). Os textos de todas as licenças
+estão em [app/src/main/assets/licenses/](app/src/main/assets/licenses/) e vão dentro do APK.
