@@ -330,6 +330,49 @@ class BackupProviderFailuresTest {
         assertFalse(reopened.awaitStatus { it.hasVault && !it.pendingChanges }.autoFailed)
     }
 
+    @Test
+    fun `sem conseguir reler o destino ao abrir o app nada e regravado nem vira falha`() {
+        createVault()
+        enabled()
+        val good = assertNotNull(fake.contents[destination]).copyOf()
+        val writesBefore = fake.modes.size
+        // O provedor está fora do ar (sem rede, por exemplo): não deixa ler agora.
+        val offline = object : BackupDocuments by fake {
+            override fun openInput(uri: Uri): InputStream = throw IOException("sem rede")
+        }
+
+        val reopened = manager(offline)
+        val status = reopened.awaitStatus { it.hasVault }
+        Thread.sleep(500)
+
+        // Regravar às cegas poria em risco um backup que está bom, e avisar falha a cada abertura
+        // sem rede ensinaria o dono a ignorar o aviso.
+        assertEquals(writesBefore, fake.modes.size)
+        assertContentEquals(good, fake.contents[destination])
+        assertFalse(status.autoFailed)
+        assertFalse(reopened.status.value.autoFailed)
+        assertNull(notices.value)
+    }
+
+    @Test
+    fun `releitura que cai no meio ao abrir o app tambem nao regrava`() {
+        createVault()
+        enabled()
+        val writesBefore = fake.modes.size
+        val flaky = object : BackupDocuments by fake {
+            override fun openInput(uri: Uri): InputStream = object : InputStream() {
+                override fun read(): Int = throw IOException("a conexão caiu no meio da leitura")
+            }
+        }
+
+        val reopened = manager(flaky)
+        reopened.awaitStatus { it.hasVault }
+        Thread.sleep(500)
+
+        assertEquals(writesBefore, fake.modes.size)
+        assertFalse(reopened.status.value.autoFailed)
+    }
+
     // Exportação manual que falha (BKP-06)
 
     @Test

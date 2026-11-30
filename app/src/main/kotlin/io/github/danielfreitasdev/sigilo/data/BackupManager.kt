@@ -285,8 +285,12 @@ class BackupManager(
                 // O destino já recebeu este cofre. Na abertura do app e em "Tentar de novo" ele é
                 // relido assim mesmo, porque pode ter sido apagado ou trocado por fora. Relê em vez
                 // de só olhar o tamanho: o arquivo tem poucos kilobytes, e tamanho igual não prova o
-                // conteúdo. Se não confere, segue para regravar (e, não dando, marcar a falha).
-                if (!check || withProvider(destination) { readsBackAs(destination, bytes) } == true) return
+                // conteúdo. Só regrava quando a releitura mostra que o arquivo sumiu ou mudou. Sem
+                // conseguir reler (sem rede, provedor lento ou que não deixa ler), nada muda:
+                // regravar às cegas poria em risco um backup que pode estar bom, e avisar falha a
+                // cada abertura sem rede ensinaria o dono a ignorar o aviso.
+                if (!check) return
+                if (withProvider(destination) { reread(destination, bytes) } != Reread.DIFFERENT) return
             }
             // A gravação substitui o arquivo no lugar, sem versão anterior: se falhar no meio, o
             // destino pode ficar com um arquivo incompleto até a próxima tentativa. Por isso a falha
@@ -395,6 +399,32 @@ class BackupManager(
         } ?: return false
         val read = orNull { input.use { readAtMost(it, limit = bytes.size + 1) } } ?: return false
         return read.contentEquals(bytes)
+    }
+
+    /** O que a releitura do destino mostra, fora de uma gravação. */
+    private enum class Reread {
+        /** O destino tem exatamente o cofre atual. */
+        SAME,
+
+        /** O documento não existe mais, ou o conteúdo é outro. */
+        DIFFERENT,
+
+        /** Não deu para ler agora: não se sabe o que há lá. */
+        UNKNOWN
+    }
+
+    private fun reread(destination: Uri, bytes: ByteArray): Reread {
+        val input = try {
+            documents.openInput(destination)
+        } catch (_: FileNotFoundException) {
+            return Reread.DIFFERENT
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return Reread.UNKNOWN
+        } ?: return Reread.UNKNOWN
+        val read = orNull { input.use { readAtMost(it, limit = bytes.size + 1) } } ?: return Reread.UNKNOWN
+        return if (read.contentEquals(bytes)) Reread.SAME else Reread.DIFFERENT
     }
 
     /** `true` se o documento não tem nenhum byte; `null` se não deu para abrir. */
