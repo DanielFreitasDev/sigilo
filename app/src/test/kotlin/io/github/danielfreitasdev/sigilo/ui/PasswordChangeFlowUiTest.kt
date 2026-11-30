@@ -216,4 +216,19 @@ class PasswordChangeFlowUiTest : ScreenTestBase() {
         waitUntilGone("Primeira#1")
         rule.onNodeWithContentDescription("Senha oculta").assertExists()
     }
+
+    @Test
+    fun `digitar de novo a senha atual e barrado mesmo com metade de um emoji`() {
+        // O cofre guarda a senha com o caractere de substituição no lugar da metade de emoji. O aviso
+        // de "igual à atual" tem de comparar o texto como ele seria gravado.
+        openVaultWith(EntryDetails("GLPI") to "Primeira#1\uD83D")
+        assertEquals("Primeira#1\uFFFD", entries().single().password)
+        openChangePassword()
+
+        rule.onNodeWithText("Nova senha").performTextInput("Primeira#1\uD83D")
+        rule.waitForIdle()
+
+        rule.onNodeWithText("Salvar e copiar").assertIsNotEnabled()
+        assertEquals(0, entries().single().history.size)
+    }
 }
