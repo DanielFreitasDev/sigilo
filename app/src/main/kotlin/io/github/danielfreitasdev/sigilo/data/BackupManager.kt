@@ -423,8 +423,10 @@ class BackupManager(
             // Permissão perdida não passa sozinha, ao contrário da falta de rede. O Android a revoga,
             // por exemplo, quando o documento é apagado pelo gerenciador de arquivos. O backup segue
             // para a gravação, que ou o refaz ou falha e avisa: calar aqui deixaria a tela dizendo
-            // "em dia" com o destino fora do alcance.
-            return Reread.DIFFERENT
+            // "em dia" com o destino fora do alcance. Já o provedor que só não deixa ler, com a
+            // permissão ainda guardada, conta como "não deu para ler": regravar a cada abertura do
+            // app um backup que pode estar bom seria trabalho e risco à toa.
+            return if (documents.hasPersistentAccess(destination)) Reread.UNKNOWN else Reread.DIFFERENT
         } catch (_: IllegalArgumentException) {
             // O provedor não reconhece mais o endereço do documento: também não passa sozinho.
             return Reread.DIFFERENT

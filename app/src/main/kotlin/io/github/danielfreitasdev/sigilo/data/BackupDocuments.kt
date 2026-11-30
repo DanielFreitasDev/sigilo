@@ -39,6 +39,9 @@ interface BackupDocuments {
 
     /** Devolve a permissão guardada. Não lança se ela já não existir. */
     fun releasePersistentAccess(uri: Uri)
+
+    /** O app ainda tem a permissão guardada de gravar em [uri]? Não lança. */
+    fun hasPersistentAccess(uri: Uri): Boolean
 }
 
 class ContentResolverDocuments(context: Context) : BackupDocuments {
@@ -82,5 +85,11 @@ class ContentResolverDocuments(context: Context) : BackupDocuments {
 
     private companion object {
         const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+    }
+
+    override fun hasPersistentAccess(uri: Uri): Boolean = try {
+        resolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission }
+    } catch (_: RuntimeException) {
+        false
     }
 }

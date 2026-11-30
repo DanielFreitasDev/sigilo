@@ -197,4 +197,6 @@ class FakeDocuments : BackupDocuments {
     override fun releasePersistentAccess(uri: Uri) {
         persisted -= uri
     }
+
+    override fun hasPersistentAccess(uri: Uri): Boolean = uri in persisted && uri !in revoked
 }

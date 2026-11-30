@@ -123,15 +123,6 @@ class BackupProviderFailuresTest {
         }
     }
 
-    /** Espera o destino ser aberto para gravação de novo, depois das [writesBefore] vezes anteriores. */
-    private fun awaitUntilWritten(writesBefore: Int) {
-        val deadline = System.currentTimeMillis() + 10_000
-        while (fake.modes.size <= writesBefore) {
-            check(System.currentTimeMillis() < deadline) { "o destino não foi regravado" }
-            Thread.sleep(20)
-        }
-    }
-
     private fun enabled(docs: BackupDocuments = fake): BackupManager = manager(docs).also {
         it.enableAutoBackup(destination)
         assertEquals(AppNotice.AUTO_BACKUP_ENABLED, awaitNotice())
@@ -343,9 +334,10 @@ class BackupProviderFailuresTest {
     }
 
     @Test
-    fun `destino que so recusa a leitura e regravado sem aviso de falha`() {
-        // Provedor que deixa gravar e não deixa ler: a recusa de leitura leva à regravação, que dá
-        // certo. Não é falha, e o dono não é avisado à toa.
+    fun `destino que so recusa a leitura com a permissao ainda guardada nao e regravado nem vira falha`() {
+        // Provedor que deixa gravar e não deixa ler. A permissão continua guardada, então a recusa
+        // não quer dizer que o arquivo sumiu: regravá-lo a cada abertura do app seria arriscar à toa
+        // um backup que pode estar bom.
         createVault()
         enabled()
         val writeOnly = object : BackupDocuments by fake {
@@ -354,9 +346,12 @@ class BackupProviderFailuresTest {
         val writesBefore = fake.modes.size
 
         val reopened = manager(writeOnly)
+        val status = reopened.awaitStatus { it.hasVault && !it.pendingChanges }
+        Thread.sleep(300)
 
-        awaitUntilWritten(writesBefore)
-        assertFalse(reopened.awaitStatus { it.hasVault && !it.pendingChanges }.autoFailed)
+        assertFalse(status.autoFailed)
+        assertFalse(reopened.status.value.autoFailed)
+        assertEquals(writesBefore, fake.modes.size, "o destino foi regravado sem motivo")
         assertNull(notices.value)
     }
 
