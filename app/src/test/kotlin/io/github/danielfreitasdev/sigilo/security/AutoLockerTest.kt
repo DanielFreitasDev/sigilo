@@ -9,13 +9,16 @@ import io.github.danielfreitasdev.sigilo.data.SettingsRepository
 import io.github.danielfreitasdev.sigilo.testing.FakeMonotonicClock
 import io.github.danielfreitasdev.sigilo.testing.GatedArgon2id
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -62,6 +65,72 @@ class AutoLockerTest {
         advanceTimeBy(2_000)
         runCurrent()
         assertEquals(VaultState.Locked, vault.state.value)
+    }
+
+    @Test
+    fun `o conteudo fica coberto do instante em que o app sai da frente ate a volta dentro do prazo`() = scope.runTest {
+        openVault()
+        settings.setAutoLockSeconds(60)
+        assertFalse(locker.concealed.value)
+
+        locker.onAppBackgrounded()
+        assertTrue(locker.concealed.value)
+        advanceTimeBy(30_000)
+        clock.elapsed += 30_000
+        assertTrue(locker.concealed.value)
+
+        locker.onAppForegrounded()
+        assertFalse(locker.concealed.value)
+        assertIs<VaultState.Unlocked>(vault.state.value)
+    }
+
+    @Test
+    fun `na volta depois do prazo o conteudo so e descoberto com o cofre ja trancado`() = scope.runTest {
+        openVault()
+        settings.setAutoLockSeconds(60)
+        locker.onAppBackgrounded()
+        runCurrent()
+        // O processo ficou congelado: o temporizador não andou, só o relógio que conta dormindo.
+        clock.elapsed += 61_000
+        val seen = mutableListOf<Pair<Boolean, Boolean>>()
+        val watching = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            locker.concealed.collect { seen += it to (vault.state.value is VaultState.Unlocked) }
+        }
+
+        locker.onAppForegrounded()
+        runCurrent()
+
+        assertEquals(VaultState.Locked, vault.state.value)
+        assertFalse(locker.concealed.value)
+        // Em nenhum momento o conteúdo esteve descoberto com o cofre ainda aberto.
+        assertTrue(seen.none { (concealed, open) -> !concealed && open }, seen.toString())
+        watching.cancel()
+    }
+
+    @Test
+    fun `volta antes de o prazo ser lido das preferencias mantem coberto ate decidir`() = scope.runTest {
+        openVault()
+        settings.setAutoLockSeconds(60)
+        // Sem deixar o temporizador começar: o prazo ainda não foi lido quando o app volta.
+        locker.onAppBackgrounded()
+        clock.elapsed += 61_000
+
+        locker.onAppForegrounded()
+        assertTrue(locker.concealed.value)
+        runCurrent()
+
+        assertEquals(VaultState.Locked, vault.state.value)
+        assertFalse(locker.concealed.value)
+    }
+
+    @Test
+    fun `sem ter ido ao segundo plano a volta nao cobre nada`() = scope.runTest {
+        openVault()
+
+        locker.onAppForegrounded()
+
+        assertFalse(locker.concealed.value)
+        assertIs<VaultState.Unlocked>(vault.state.value)
     }
 
     @Test

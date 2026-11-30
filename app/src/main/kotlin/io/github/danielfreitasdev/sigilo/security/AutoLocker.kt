@@ -6,6 +6,9 @@ import io.github.danielfreitasdev.sigilo.data.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -38,7 +41,17 @@ class AutoLocker(
     /** Prazo lido das preferências na última ida ao segundo plano; nulo enquanto não foi lido. */
     private var lockAfterMillis: Long? = null
 
+    private val _concealed = MutableStateFlow(false)
+
+    /**
+     * O app saiu da frente e ainda não se decidiu se o cofre continua aberto. Enquanto for
+     * verdadeiro, a interface cobre o conteúdo do cofre: assim, na volta, nenhum quadro com senhas
+     * é desenhado (nem entregue aos leitores de tela) antes de a decisão de trancar valer.
+     */
+    val concealed: StateFlow<Boolean> = _concealed.asStateFlow()
+
     fun onAppBackgrounded() {
+        _concealed.value = true
         backgroundedAt = Moment(clock.elapsedMillis(), clock.bootCount())
         lockAfterMillis = null
         timer?.cancel()
@@ -61,15 +74,23 @@ class AutoLocker(
     fun onAppForegrounded() {
         timer?.cancel()
         timer = null
-        val since = backgroundedAt ?: return
+        val since = backgroundedAt
+        if (since == null) {
+            _concealed.value = false
+            return
+        }
         backgroundedAt = null
         val millis = lockAfterMillis
         if (millis != null) {
             // Caminho comum: decide na hora, ainda dentro do onStart, antes de a tela ser desenhada.
-            if (since.expired(millis)) lockNow()
+            if (since.expired(millis)) lockNow() else _concealed.value = false
         } else {
-            // A volta chegou antes de o prazo ser lido das preferências.
-            scope.launch { if (since.expired(settings.current().autoLockSeconds * 1000L)) vault.lock() }
+            // A volta chegou antes de o prazo ser lido das preferências: o conteúdo fica coberto até
+            // a leitura terminar.
+            scope.launch {
+                if (since.expired(settings.current().autoLockSeconds * 1000L)) vault.lock()
+                _concealed.value = false
+            }
         }
     }
 
@@ -79,7 +100,11 @@ class AutoLocker(
 
     /** Tranca assim que a operação em andamento no cofre terminar. Nenhum evento cancela isso. */
     fun lockNow() {
-        scope.launch { vault.lock() }
+        scope.launch {
+            vault.lock()
+            // Trancado: quem cobre o conteúdo agora é a tela de desbloqueio.
+            _concealed.value = false
+        }
     }
 
     private inner class Moment(val elapsedMillis: Long, val bootCount: Int) {

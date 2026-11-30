@@ -1,6 +1,7 @@
 package io.github.danielfreitasdev.sigilo.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,8 +14,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -76,12 +80,17 @@ fun SigiloRoot(container: AppContainer) {
             container.notices.value = AppNotice.RESTORE_NEEDS_EMPTY_APP
         }
     }
+    // Sem esperar o ciclo de vida da tela: precisa valer já no primeiro quadro da volta ao app.
+    val concealed by container.autoLocker.concealed.collectAsState()
     CompositionLocalProvider(LocalAppContainer provides container) {
         PrivateKeyboard {
             AnimatedContent(
                 targetState = stage,
                 transitionSpec = {
-                    (fadeIn(tween(320)) + scaleIn(tween(320), initialScale = 0.97f)) togetherWith fadeOut(tween(180))
+                    // O cofre aberto some no primeiro quadro ao trancar. Um esmaecer, por curto que
+                    // fosse, ainda desenharia as senhas depois de o cofre já estar trancado.
+                    val leaving = if (initialState == Stage.OPEN) fadeOut(snap()) else fadeOut(tween(180))
+                    (fadeIn(tween(320)) + scaleIn(tween(320), initialScale = 0.97f)) togetherWith leaving
                 },
                 label = "etapa do app"
             ) { current ->
@@ -89,9 +98,32 @@ fun SigiloRoot(container: AppContainer) {
                     Stage.LOADING -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
                     Stage.ONBOARDING -> OnboardingScreen()
                     Stage.LOCKED -> UnlockScreen()
-                    Stage.OPEN -> CompositionLocalProvider(LocalViewModelStoreOwner provides openVault) { MainScreen() }
+                    Stage.OPEN -> CompositionLocalProvider(LocalViewModelStoreOwner provides openVault) { OpenVault(concealed) }
                 }
             }
+        }
+    }
+}
+
+/**
+ * O cofre aberto. Com [concealed], as telas continuam montadas (quem volta dentro do prazo retoma de
+ * onde parou), mas ficam cobertas, fora do alcance do toque e fora da árvore dos leitores de tela.
+ */
+@Composable
+private fun OpenVault(concealed: Boolean) {
+    Box {
+        Box(if (concealed) Modifier.clearAndSetSemantics { } else Modifier) { MainScreen() }
+        if (concealed) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                        }
+                    }
+            )
         }
     }
 }
