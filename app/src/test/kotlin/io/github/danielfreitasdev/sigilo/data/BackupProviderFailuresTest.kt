@@ -20,6 +20,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -340,19 +341,50 @@ class BackupProviderFailuresTest {
         // um backup que pode estar bom.
         createVault()
         enabled()
+        val readAttempts = AtomicInteger()
         val writeOnly = object : BackupDocuments by fake {
-            override fun openInput(uri: Uri): InputStream? = throw SecurityException("leitura recusada")
+            override fun openInput(uri: Uri): InputStream? {
+                readAttempts.incrementAndGet()
+                throw SecurityException("leitura recusada")
+            }
         }
         val writesBefore = fake.modes.size
 
         val reopened = manager(writeOnly)
         val status = reopened.awaitStatus { it.hasVault && !it.pendingChanges }
-        Thread.sleep(300)
+        // A regravação, se houvesse, viria logo depois da leitura recusada: a espera começa dela.
+        val deadline = System.currentTimeMillis() + 10_000
+        while (readAttempts.get() == 0) {
+            check(System.currentTimeMillis() < deadline) { "o destino não foi relido ao abrir o app" }
+            Thread.sleep(20)
+        }
+        Thread.sleep(500)
 
         assertFalse(status.autoFailed)
         assertFalse(reopened.status.value.autoFailed)
         assertEquals(writesBefore, fake.modes.size, "o destino foi regravado sem motivo")
         assertNull(notices.value)
+    }
+
+    @Test
+    fun `provedor que recusa a leitura de um arquivo apagado sem revogar a permissao vira falha`() {
+        // Há provedor que responde "sem permissão", e não "não existe", para um arquivo apagado, e a
+        // permissão guardada continua lá. O documento não é mais reconhecido: o app tenta regravar,
+        // não consegue e avisa, em vez de continuar dizendo "em dia".
+        createVault()
+        enabled()
+        val gone = object : BackupDocuments by fake {
+            override fun openInput(uri: Uri): InputStream? = throw SecurityException("sem permissão")
+
+            override fun displayName(uri: Uri): String? = null
+
+            override fun openOutput(uri: Uri, mode: String): OutputStream? = throw FileNotFoundException(uri.toString())
+        }
+
+        val reopened = manager(gone)
+
+        assertEquals(AppNotice.AUTO_BACKUP_FAILED, awaitNotice())
+        assertTrue(reopened.awaitStatus { it.autoFailed }.hasVault)
     }
 
     @Test

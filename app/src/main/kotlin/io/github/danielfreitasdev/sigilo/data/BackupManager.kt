@@ -426,7 +426,10 @@ class BackupManager(
             // "em dia" com o destino fora do alcance. Já o provedor que só não deixa ler, com a
             // permissão ainda guardada, conta como "não deu para ler": regravar a cada abertura do
             // app um backup que pode estar bom seria trabalho e risco à toa.
-            return if (documents.hasPersistentAccess(destination)) Reread.UNKNOWN else Reread.DIFFERENT
+            // E só vale como "não deu para ler" se o provedor ainda reconhece o documento: há quem
+            // responda "sem permissão" para um arquivo apagado sem que o Android revogue a permissão.
+            val stillThere = documents.hasPersistentAccess(destination) && documents.displayName(destination) != null
+            return if (stillThere) Reread.UNKNOWN else Reread.DIFFERENT
         } catch (_: IllegalArgumentException) {
             // O provedor não reconhece mais o endereço do documento: também não passa sozinho.
             return Reread.DIFFERENT
