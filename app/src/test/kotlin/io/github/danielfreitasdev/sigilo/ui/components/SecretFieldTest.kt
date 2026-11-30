@@ -78,4 +78,17 @@ class SecretFieldTest {
         rule.waitForIdle()
         assertFalse(secret in everythingExposed())
     }
+
+    @Test
+    fun `revelada pelo dono a senha vai marcada como dado sensivel`() {
+        val state = TextFieldState()
+        rule.setContent { SigiloTheme { SecretField(state, "Senha mestra") } }
+        rule.onNodeWithText("Senha mestra").performTextInput(secret)
+
+        rule.onNodeWithContentDescription("Mostrar").performClick()
+        rule.waitForIdle()
+
+        val field = rule.onNodeWithText("Senha mestra").fetchSemanticsNode().config
+        assertEquals(true, field.getOrNull(SemanticsProperties.IsSensitiveData))
+    }
 }

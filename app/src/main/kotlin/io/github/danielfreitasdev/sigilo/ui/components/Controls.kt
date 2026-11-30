@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.inputText
+import androidx.compose.ui.semantics.isSensitiveData
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
@@ -120,7 +121,9 @@ fun SecretField(
     // senha que o olho não vê.
     val mask = if (visible) null else AnnotatedString("•".repeat(state.text.length))
     val masked = if (mask == null) {
-        Modifier
+        // Revelada pelo dono: o leitor de tela lê, mas o texto vai marcado como dado sensível, que o
+        // Android 14 em diante só entrega a ferramentas de acessibilidade de verdade.
+        Modifier.semantics { isSensitiveData = true }
     } else {
         Modifier.semantics {
             editableText = mask
