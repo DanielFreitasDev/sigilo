@@ -6,11 +6,11 @@ import kotlin.test.assertTrue
 import org.junit.Test
 
 /**
- * Diálogos, folhas e menus são janelas próprias do Android: a cobertura que o cofre ganha quando o
- * app sai da frente não os alcança. Os do app passam por `SigiloAlertDialog` e `SigiloBottomSheet`
- * (`ui/components/Windows.kt`), que somem enquanto o cofre está coberto. Este teste barra o uso
- * direto dos componentes do Material e do Compose que abrem janela, para que uma tela nova não
- * reabra o defeito sem ninguém notar.
+ * Diálogos, folhas, menus e dicas flutuantes são janelas próprias do Android: a cobertura que o
+ * cofre ganha quando o app sai da frente não os alcança. Os do app passam por `SigiloAlertDialog` e
+ * `SigiloBottomSheet` (`ui/components/Windows.kt`), que somem enquanto o cofre está coberto. Este
+ * teste barra o uso direto dos componentes que abrem janela, para que uma tela nova não reabra o
+ * defeito sem ninguém notar.
  */
 class OwnWindowsTest {
     private val sources = generateSequence(File(checkNotNull(System.getProperty("user.dir"))).absoluteFile) { it.parentFile }
@@ -21,24 +21,45 @@ class OwnWindowsTest {
     private val windows = File(sources, "io/github/danielfreitasdev/sigilo/ui/components/Windows.kt")
 
     private val names =
-        "AlertDialog|BasicAlertDialog|ModalBottomSheet|Dialog|Popup|DropdownMenu|ExposedDropdownMenu|ExposedDropdownMenuBox|" +
-            "DatePickerDialog|TimePickerDialog|TooltipBox|PlainTooltip|RichTooltip"
+        "AlertDialog|BasicAlertDialog|ModalBottomSheet|Dialog|Popup|PopupWindow|DropdownMenu|ExposedDropdownMenu|" +
+            "ExposedDropdownMenuBox|DatePickerDialog|TimePickerDialog|TooltipBox|BasicTooltipBox|PlainTooltip|RichTooltip|" +
+            "BottomSheetDialog|DialogFragment"
 
-    /** Chamada pelo nome simples ou pelo nome completo do pacote; `SigiloAlertDialog(` e `ConfirmDialog(` não casam. */
-    private val call = Regex("""(?<![A-Za-z0-9_])($names)\s*\(""")
+    /**
+     * Uso pelo nome simples ou pelo nome completo do pacote: chamada com parênteses, só com a lambda
+     * (`Popup { }`) ou por um membro (`AlertDialog.Builder`). `SigiloAlertDialog(`, `ConfirmDialog(`
+     * e `DialogProperties` não casam.
+     */
+    private val use = Regex("""(?<![A-Za-z0-9_])($names)\s*[({.]""")
 
-    /** Qualquer import desses componentes, com ou sem apelido (`as`). */
-    private val import = Regex("""^import\s+androidx\.compose\.(material3|ui\.window)\.($names)\b""")
+    /** Import de qualquer desses componentes, de qualquer pacote que não o do app, com ou sem apelido. */
+    private val import = Regex("""^import\s+(?!io\.github\.danielfreitasdev\.)[\w.]+\.($names)(\s+as\s+\w+)?\s*$""")
 
-    private fun code(file: File): List<IndexedValue<String>> = file.readLines().withIndex().filter { (_, line) ->
-        val trimmed = line.trim()
-        !trimmed.startsWith("//") && !trimmed.startsWith("*") && !trimmed.startsWith("/*")
+    /** As linhas de código, com o número de cada uma: sem comentários de linha nem de bloco. */
+    private fun code(text: String): List<IndexedValue<String>> {
+        var inBlock = false
+        return text.lines().withIndex().filter { (_, line) ->
+            val trimmed = line.trim()
+            when {
+                inBlock -> {
+                    if ("*/" in trimmed) inBlock = false
+                    false
+                }
+
+                trimmed.startsWith("/*") -> {
+                    inBlock = "*/" !in trimmed
+                    false
+                }
+
+                else -> !trimmed.startsWith("//")
+            }
+        }
     }
 
-    private fun offences(lines: List<String>): List<String> = lines.filter { line ->
+    private fun offences(text: String): List<String> = code(text).filter { (_, line) ->
         val trimmed = line.trim()
-        if (trimmed.startsWith("import ")) import.containsMatchIn(trimmed) else call.containsMatchIn(line)
-    }
+        if (trimmed.startsWith("import ")) import.containsMatchIn(trimmed) else use.containsMatchIn(line)
+    }.map { (index, line) -> "${index + 1}: ${line.trim()}" }
 
     @Test
     fun `so o arquivo dos componentes de janela abre dialogo folha menu ou dica direto`() {
@@ -46,41 +67,49 @@ class OwnWindowsTest {
         assertTrue(files.size > 20, "fontes do app não encontradas em $sources")
         assertTrue(windows.isFile, "não achei $windows")
 
-        val offenders = files.filter { it != windows }.flatMap { file ->
-            val lines = code(file)
-            val bad = offences(lines.map { it.value }).toSet()
-            lines.filter { it.value in bad }.map { (index, line) -> "${file.name}:${index + 1}: ${line.trim()}" }
-        }
+        val offenders = files.filter { it != windows }.flatMap { file -> offences(file.readText()).map { "${file.name}:$it" } }
 
         assertEquals(emptyList(), offenders, "use SigiloAlertDialog ou SigiloBottomSheet (ui/components/Windows.kt)")
     }
 
     @Test
-    fun `a varredura pega o nome completo o apelido de import e as dicas flutuantes`() {
+    fun `a varredura pega cada jeito de abrir uma janela direto`() {
         val sneaky = listOf(
             "    androidx.compose.material3.AlertDialog(onDismissRequest = {}, confirmButton = {})",
             "import androidx.compose.material3.AlertDialog as Aviso",
             "import androidx.compose.ui.window.Dialog",
+            "import android.widget.PopupWindow",
             "    TooltipBox(positionProvider = provider, tooltip = {}, state = state) {}",
+            "    BasicTooltipBox(positionProvider = provider, tooltip = {}, state = state) {}",
             "        Popup(alignment = Alignment.TopStart) {}",
-            "    ModalBottomSheet (onDismissRequest = dismiss) {}"
+            "        Popup { Text(senha) }",
+            "    ModalBottomSheet (onDismissRequest = dismiss) {}",
+            "    AlertDialog.Builder(context).setMessage(senha).show()",
+            "    val janela = PopupWindow(view, 100, 100)",
+            "    * 2 + Popup { }.hashCode()"
         )
         val fine = listOf(
             "    SigiloAlertDialog(onDismissRequest = {}, confirmButton = {})",
             "internal fun ConfirmDialog(title: String, text: String) {",
             "    ConfirmMasterPasswordDialog(masterPasswordGate) { action ->",
             "import androidx.compose.ui.window.DialogProperties",
-            "import io.github.danielfreitasdev.sigilo.ui.components.SigiloBottomSheet"
+            "import io.github.danielfreitasdev.sigilo.ui.components.SigiloBottomSheet",
+            "        properties = DialogProperties(decorFitsSystemWindows = false),",
+            "// AlertDialog(onDismissRequest = {}) num comentário de linha",
+            "/* Popup { } num comentário de bloco de uma linha */",
+            "/**",
+            " * O `AlertDialog(...)` do Material, citado na documentação.",
+            " */"
         )
 
-        assertEquals(sneaky, offences(sneaky))
-        assertEquals(emptyList(), offences(fine))
+        assertEquals(sneaky.size, offences(sneaky.joinToString("\n")).size, offences(sneaky.joinToString("\n")).toString())
+        assertEquals(emptyList(), offences(fine.joinToString("\n")))
     }
 
     @Test
     fun `o arquivo dos componentes de janela consulta a cobertura antes de abrir cada janela`() {
-        val lines = code(windows).map { it.value }
-        val opened = lines.count { !it.trim().startsWith("import ") && call.containsMatchIn(it) }
+        val lines = code(windows.readText()).map { it.value }
+        val opened = lines.count { !it.trim().startsWith("import ") && use.containsMatchIn(it) }
         val functions = lines.count { it.startsWith("fun Sigilo") }
         val guards = lines.count { it.trim() == "if (LocalConcealed.current) return" }
 
