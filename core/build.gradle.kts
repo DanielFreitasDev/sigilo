@@ -1,3 +1,4 @@
+import java.time.Duration
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // Núcleo do Sigilo em Kotlin puro (sem Android): criptografia, formato do cofre, gerador e
@@ -33,4 +34,6 @@ dependencies {
 tasks.withType<Test>().configureEach {
     // O Argon2id com os parâmetros reais reserva 64 MiB por derivação.
     maxHeapSize = "1g"
+    // Um teste que nunca termina vira falha do build, com mensagem, em vez de uma execução parada.
+    timeout.set(Duration.ofMinutes(20))
 }

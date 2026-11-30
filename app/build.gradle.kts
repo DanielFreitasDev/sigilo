@@ -1,3 +1,4 @@
+import java.time.Duration
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -101,6 +102,9 @@ android {
             isIncludeAndroidResources = true
             all { test ->
                 test.maxHeapSize = "2g"
+                // A suíte leva poucos minutos. Um teste que nunca termina vira falha do build, com
+                // mensagem, em vez de deixar a execução parada por horas (já aconteceu).
+                test.timeout.set(Duration.ofMinutes(20))
                 // O Robolectric acessa classes internas do JDK por reflexão; no JDK 17+ isso precisa
                 // ser liberado explicitamente.
                 test.jvmArgs(
