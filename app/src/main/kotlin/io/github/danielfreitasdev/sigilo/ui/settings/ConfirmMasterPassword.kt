@@ -2,6 +2,7 @@ package io.github.danielfreitasdev.sigilo.ui.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.danielfreitasdev.sigilo.R
@@ -115,10 +117,14 @@ fun ConfirmMasterPasswordDialog(viewModel: ConfirmMasterPasswordViewModel, onCon
     val action = viewModel.pending ?: return
     AlertDialog(
         onDismissRequest = viewModel::dismiss,
+        // Por padrão, a janela de um diálogo não muda de tamanho quando o teclado sobe: com a fonte
+        // do sistema ampliada, os botões ficavam atrás dele. Aqui a janela ocupa a tela inteira e o
+        // diálogo desconta por conta própria as barras do sistema e o teclado; o que não couber no
+        // espaço que sobra rola (o texto e o campo), e os botões ficam sempre à vista.
+        modifier = Modifier.safeDrawingPadding().padding(vertical = 16.dp),
+        properties = DialogProperties(decorFitsSystemWindows = false),
         title = { Text(stringResource(R.string.confirm_master_title)) },
         text = {
-            // Com a fonte do sistema ampliada e o teclado aberto, o texto e o campo não cabem na
-            // janela: sem rolagem, os botões do diálogo ficavam atrás do teclado.
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     text = stringResource(

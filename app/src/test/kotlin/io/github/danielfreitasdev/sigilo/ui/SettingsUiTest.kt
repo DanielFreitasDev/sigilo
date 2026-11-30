@@ -1,7 +1,8 @@
 package io.github.danielfreitasdev.sigilo.ui
 
-import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.hasScrollAction
+import android.graphics.Insets
+import android.view.WindowInsets
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onNodeWithText
@@ -92,9 +93,10 @@ class SettingsUiTest : ScreenTestBase() {
     }
 
     @Test
-    fun `o dialogo de confirmacao rola quando o conteudo nao cabe`() {
-        // Com a fonte do sistema em 200% e o teclado aberto, o texto e o campo passam da altura que
-        // sobra. Sem rolagem, os botões do diálogo ficavam atrás do teclado (visto no emulador).
+    fun `com o teclado aberto e a fonte ampliada os botoes do dialogo ficam acima do teclado`() {
+        // Visto no emulador: com a fonte do sistema em 200%, o teclado cobria "Confirmar" e
+        // "Cancelar". Aqui o teclado é simulado entregando à janela do diálogo o recuo que o Android
+        // entrega quando ele sobe.
         runBlocking { container.settings.setBlockScreenshots(true) }
         openVaultWith()
         launch(fontScale = 2f)
@@ -103,10 +105,24 @@ class SettingsUiTest : ScreenTestBase() {
         waitFor("Aparência")
         rule.onNodeWithText("Bloquear capturas de tela").performScrollTo().performClick()
         waitFor("Confirme a senha mestra")
+        val window = (rule.onNodeWithText("Confirme a senha mestra").fetchSemanticsNode().root as ViewRootForTest).view.rootView
+        val keyboard = window.height * 4 / 10
 
-        val scrollable = rule.onAllNodes(hasScrollAction() and hasAnyDescendant(hasText("Senha mestra"))).fetchSemanticsNodes()
+        rule.runOnUiThread {
+            window.dispatchApplyWindowInsets(
+                WindowInsets.Builder()
+                    .setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, keyboard))
+                    .setVisible(WindowInsets.Type.ime(), true)
+                    .build()
+            )
+        }
+        rule.waitForIdle()
 
-        assertTrue(scrollable.isNotEmpty(), "o conteúdo do diálogo não rola")
+        val keyboardTop = window.height - keyboard
+        for (label in listOf("Confirmar", "Cancelar")) {
+            val bottom = rule.onNodeWithText(label).fetchSemanticsNode().boundsInWindow.bottom
+            assertTrue(bottom <= keyboardTop, "\"$label\" ficou atrás do teclado: termina em $bottom e o teclado começa em $keyboardTop")
+        }
         rule.onNodeWithText("Senha mestra").performScrollTo().performTextInput(master)
         rule.onNodeWithText("Confirmar").performClick()
         awaitUntil(what = "as capturas serem liberadas") { !settings.blockScreenshots }
