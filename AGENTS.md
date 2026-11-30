@@ -8,6 +8,7 @@ Brazilian Portuguese; identifiers are in English.
 ## Commands
 
 Run from the repository root. All verified on 2026-11-29 with JDK 25 and Gradle 9.9.3.
+The build verifies the SHA-256 of every dependency and plugin (`gradle/verification-metadata.xml`).
 
 - Debug APK: `./gradlew :app:assembleDebug`
 - Full local verification: `./gradlew spotlessCheck :core:test :app:testDebugUnitTest :app:lintDebug`
@@ -18,6 +19,13 @@ Run from the repository root. All verified on 2026-11-29 with JDK 25 and Gradle 
   across builds: read `docs/learning/gotcha-apk-de-release-varia.md` before writing release notes.
 - Brand assets (launcher icon, splash, README images): `python3 scripts/generate_brand_assets.py`
   (needs Pillow)
+- After changing any dependency or plugin version, regenerate the verification file and read its
+  diff: `./gradlew --no-configuration-cache --write-verification-metadata sha256 spotlessCheck
+  :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+  :app:assembleDebugAndroidTest`. Use an empty `GRADLE_USER_HOME` for a complete file (see
+  `docs/learning/gotcha-verificacao-de-dependencias.md`). Never pass `--dependency-verification=off`.
+- Long fuzzing campaign (optional, before a release): `FuzzCampaign.kt` in
+  `core/src/test/.../core/fuzz/` documents its command line. The quick regression runs in `:core:test`.
 
 Do not use `./gradlew check` or `test`: they also run the release unit-test variant, which lacks the
 debug-only test activity and fails for a reason unrelated to the code.
@@ -41,7 +49,15 @@ debug-only test activity and fails for a reason unrelated to the code.
   crash reporting or any network dependency.
 - Never weaken a check to make a test pass. A crypto change needs a test that fails without it.
 - Secrets never go into `rememberSaveable`, navigation keys, logs or `toString()`. Password fields
-  live in ViewModels as `TextFieldState` and are cleared after use.
+  live in ViewModels as `TextFieldState`, are rendered only with `SecretField`, and are cleared after
+  use with `wipe()` (never `clearText()` alone: the undo history would keep the password). Read them
+  with `secretChars()`.
+- A setting that opens a door for later (biometrics, allowing screenshots, automatic backup
+  destination) asks for the master password through `ConfirmMasterPasswordDialog`. Turning a
+  protection back on asks for nothing.
+- A file from outside (restore, "open with") only contributes content, validated by
+  `VaultContentCodec` with `ContentOrigin.IMPORTED`; the restored vault gets its own header and key.
+  The vault already on the device is never rejected for its content.
 - The vault file format is versioned (`VaultFile`). Changing it requires a new format version and a
   reader for the old one; existing vaults and backups must keep opening.
 - Identity: one brand color (jade); amber means attention and red means danger. Every new
@@ -52,7 +68,8 @@ debug-only test activity and fails for a reason unrelated to the code.
 - The primary action of a form screen goes in the `dock` of `FloatingScaffold`. Fonts are bundled
   in `res/font` (the app has no network).
 - The manifest declares exactly two permissions: `USE_BIOMETRIC` and `HIDE_OVERLAY_WINDOWS`. Adding
-  another needs a reason in `docs/SEGURANCA.md`.
+  another needs a reason in `docs/SEGURANCA.md`, and both `ManifestPermissionsTest` and the CI step
+  that reads the release APK will fail until they are updated.
 - `core/src/test/resources/fixtures/vault-1.0.0.sgl` was written by 1.0.0 and proves old vaults still
   open. Never regenerate it.
 - Only stable dependency versions (no alpha, beta or RC), pinned in `gradle/libs.versions.toml`.
@@ -67,6 +84,8 @@ debug-only test activity and fails for a reason unrelated to the code.
 ## Guides
 
 - Security model and its limits: `docs/SEGURANCA.md`.
+- Security audit of 2026-11-29 (every request, finding, fix and accepted risk): `docs/AUDITORIA.md`.
+  Read its "Decisões" section before reopening a finding listed there as accepted.
 
 ## Learning
 

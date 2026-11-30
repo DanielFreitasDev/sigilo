@@ -4,8 +4,9 @@ description: Na troca de senha mestra e na restauração, o vault.bak é apagado
 type: project
 category: bug
 date: 2026-11-29
+updated: 2026-11-29
 ---
-Com `keepPrevious = false`, `VaultStorage.write` apaga `vault.bak` (e sincroniza o diretório) antes do rename do principal e só depois grava a cópia nova, também de forma atômica.
+Com `PreviousVersion.DISCARD` (até a 1.1.0, `keepPrevious = false`), `VaultStorage.write` apaga `vault.bak` (e sincroniza o diretório) antes do rename do principal e só depois grava a cópia nova, também de forma atômica. Esse modo vale só quando o cabeçalho muda; a recuperação de um principal danificado usa outro (veja `bug-recuperacao-apagava-a-copia.md`).
 
 **Problema/Contexto:** a versão 1.0.0 renomeava o principal e só depois copiava para o `.bak`. Se o processo morresse entre os dois passos, o `.bak` ficava com o cofre antigo. No próximo desbloqueio com a senha antiga, o principal respondia "senha errada", `openFromDisk` tentava a cópia (precisa tentar: chave embrulhada corrompida é indistinguível de senha errada), ela abria e era gravada por cima do principal. A troca de senha era desfeita em silêncio.
 **Por que importa:** a cópia de segurança é tentada a cada senha errada, então qualquer `.bak` com conteúdo anterior a uma troca de senha é uma porta para a senha antiga.

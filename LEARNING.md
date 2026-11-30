@@ -3,7 +3,8 @@
 Leia as entradas relacionadas à tarefa. Os detalhes ficam em `docs/learning/`.
 
 ## Bugs e soluções
-- [Cópia de segurança velha ressuscitava a senha mestra antiga](docs/learning/bug-copia-ressuscita-senha-antiga.md) — com `keepPrevious = false` o `.bak` é apagado antes do rename; o arquivo fixo da 1.0.0 nunca é regerado.
+- [Cópia de segurança velha ressuscitava a senha mestra antiga](docs/learning/bug-copia-ressuscita-senha-antiga.md) — com `PreviousVersion.DISCARD` o `.bak` é apagado antes do rename; o arquivo fixo da 1.0.0 nunca é regerado.
+- [Recuperação pela cópia apagava a única versão boa](docs/learning/bug-recuperacao-apagava-a-copia.md) — cada situação tem seu modo em `PreviousVersion`; arrumar a cópia nunca pode impedir a abertura.
 - [Texto preto no tema escuro nas telas fora de um Surface](docs/learning/bug-texto-preto-no-tema-escuro.md) — o padrão do Compose é preto; o tema fornece `LocalContentColor` e os dois temas são conferidos.
 - [Avisos do app nunca apareciam na tela](docs/learning/bug-avisos-nunca-apareciam.md) — zerar a chave de um `LaunchedEffect` dentro dele cancela o próprio efeito; limpe o aviso depois de exibido.
 - [Backup vazio quando o cofre trancava durante a escolha da pasta](docs/learning/bug-backup-vazio-ao-trancar.md) — resultado de tela do sistema é tratado na Activity e vira aviso; nunca numa tela do Compose.
@@ -25,13 +26,20 @@ Leia as entradas relacionadas à tarefa. Os detalhes ficam em `docs/learning/`.
 - [Fonte do sistema ampliada corta rótulos que dividem uma faixa](docs/learning/gotcha-fonte-ampliada-corta-rotulos.md) — use `fittingStyle`; o teste só mede certo com `@GraphicsMode(NATIVE)`.
 - [captureToImage de diálogo devolve a janela principal no Robolectric](docs/learning/gotcha-robolectric-captura-de-dialogo.md) — desenhe a view da própria janela num bitmap.
 - [APK de release não sai idêntico a cada build](docs/learning/gotcha-apk-de-release-varia.md) — o APK leva o hash do commit e o R8 alterna entre duas saídas equivalentes; não afirme "determinístico".
+- [Com o esquema v3 ligado, o APK sai sem o v2](docs/learning/gotcha-assinatura-v3-sem-v2.md) — esperado com `minSdk` 31; atualiza por cima de um APK v2 com o mesmo certificado.
 - [Tela padrão do Robolectric esconde botões](docs/learning/gotcha-robolectric-tela-pequena.md) — declare `qualifiers` de celular e role antes de clicar.
+- [waitUntil da regra de teste não faz o ViewModel andar](docs/learning/gotcha-waituntil-nao-adianta-o-looper.md) — condição que não consulta a árvore da tela não adianta o Looper; use `awaitUntil`.
+- [Provedor de documentos falha de jeitos fora do contrato](docs/learning/gotcha-provedor-de-documentos-falha-de-qualquer-jeito.md) — toda chamada ao destino do backup tem limite e vira falha avisada; "não li" não é "está diferente".
+- [Compose não avisa o teclado para não aprender](docs/learning/gotcha-teclado-aprende-campos-comuns.md) — a marca entra na raiz, por `PrivateKeyboard`; campo de diálogo se confere no emulador.
+- [Arquivo de verificação de dependências sai incompleto com o cache aquecido](docs/learning/gotcha-verificacao-de-dependencias.md) — gere com `GRADLE_USER_HOME` vazio e todas as tarefas do CI.
 
 ## Decisões de arquitetura
 - [Uma cor de marca só, o jade](docs/learning/decision-uma-cor-de-marca.md) — âmbar e vermelho só para atenção e perigo; o dono rejeitou as cores demais da 1.0.0.
 - [A senha nova só é copiada depois de salva](docs/learning/decision-salvar-antes-de-copiar.md) — copiar antes de gravar perdia a senha se o cofre trancasse no caminho.
 - [Cofre em arquivo único cifrado](docs/learning/decision-arquivo-unico-cifrado.md) — sem banco de dados: nada em claro, backup é o próprio arquivo, tudo testável na JVM.
 - [Nota de força derivada do tempo de quebra](docs/learning/decision-nota-de-forca.md) — o score do zxcvbn chamava de "Excelente" uma senha que cai em 11 dias.
+- [Ajuste que abre uma porta para depois pede a senha mestra](docs/learning/decision-porta-aberta-pede-senha-mestra.md) — biometria, capturas e destino do backup automático; fechar uma porta não pede nada.
+- [Arquivo de fora só contribui com conteúdo conferido](docs/learning/decision-arquivo-de-fora-so-contribui-conteudo.md) — a restauração gera cabeçalho e chave novos; o cofre local nunca é recusado por conteúdo.
 
 ## Abordagens que NÃO funcionaram
 
