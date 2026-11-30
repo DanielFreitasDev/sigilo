@@ -128,24 +128,30 @@ class VaultRepository(
         }
     }
 
-    suspend fun unlock(password: CharArray): UnlockResult {
-        val lockRequestsBefore = lockRequests.get()
-        return withContext(dispatcher) {
-            mutex.withLock {
-                openFromDisk(KeySource.PASSWORD, lockRequestsBefore) { header -> VaultFile.unwrapKey(header, password, argon2) }
-            }
+    /**
+     * Quantos pedidos de trancar já chegaram. Quem faz algo demorado ANTES de chamar [unlock] (gravar
+     * a tentativa, esperar a digital) anota este número primeiro e o entrega na chamada: um pedido
+     * de trancar que chegue nesse meio-tempo também impede o cofre de abrir.
+     */
+    val lockRequestCount: Long get() = lockRequests.get()
+
+    /** @param lockRequestsBefore valor de [lockRequestCount] anotado quando o desbloqueio começou. */
+    suspend fun unlock(password: CharArray, lockRequestsBefore: Long = lockRequestCount): UnlockResult = withContext(dispatcher) {
+        mutex.withLock {
+            openFromDisk(KeySource.PASSWORD, lockRequestsBefore) { header -> VaultFile.unwrapKey(header, password, argon2) }
         }
     }
 
-    /** Abre o cofre com a chave devolvida pela biometria, sem passar pela senha mestra. */
-    suspend fun unlockWithKey(vaultKey: ByteArray): UnlockResult {
-        val lockRequestsBefore = lockRequests.get()
-        return withContext(dispatcher) {
-            mutex.withLock {
-                // Só AES-256: chave de outro tamanho não é deste cofre (e uma de 16 bytes viraria AES-128).
-                if (vaultKey.size != AesGcm.KEY_BYTES) return@withLock UnlockResult.KeyRejected
-                openFromDisk(KeySource.EXTERNAL, lockRequestsBefore) { vaultKey.copyOf() }
-            }
+    /**
+     * Abre o cofre com a chave devolvida pela biometria, sem passar pela senha mestra.
+     *
+     * @param lockRequestsBefore valor de [lockRequestCount] anotado quando o desbloqueio começou.
+     */
+    suspend fun unlockWithKey(vaultKey: ByteArray, lockRequestsBefore: Long = lockRequestCount): UnlockResult = withContext(dispatcher) {
+        mutex.withLock {
+            // Só AES-256: chave de outro tamanho não é deste cofre (e uma de 16 bytes viraria AES-128).
+            if (vaultKey.size != AesGcm.KEY_BYTES) return@withLock UnlockResult.KeyRejected
+            openFromDisk(KeySource.EXTERNAL, lockRequestsBefore) { vaultKey.copyOf() }
         }
     }
 

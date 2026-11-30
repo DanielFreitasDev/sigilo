@@ -1052,6 +1052,26 @@ class VaultRepositoryTest {
     }
 
     @Test
+    fun `pedido de trancar feito depois de o chamador anotar a contagem impede o cofre de abrir`() = scope.runTest {
+        val first = repository()
+        first.create(master.toCharArray())
+        val key = assertNotNull(first.copyOfVaultKey())
+        val repository = repository()
+        repository.initialize()
+
+        // A tela anota a contagem, grava a tentativa (ou espera a digital) e só então chama o
+        // desbloqueio. A tela apaga nesse meio-tempo.
+        val noted = repository.lockRequestCount
+        repository.lock()
+
+        assertEquals(UnlockResult.Interrupted, repository.unlock(master.toCharArray(), noted))
+        assertEquals(UnlockResult.Interrupted, repository.unlockWithKey(key, noted))
+        assertEquals(VaultState.Locked, repository.state.value)
+        // Sem pedido de trancar no meio, a mesma chamada abre.
+        assertEquals(UnlockResult.Success(), repository.unlock(master.toCharArray(), repository.lockRequestCount))
+    }
+
+    @Test
     fun `nao sobra arquivo temporario depois de gravar`() = scope.runTest {
         val repository = repository()
         repository.create(master.toCharArray())

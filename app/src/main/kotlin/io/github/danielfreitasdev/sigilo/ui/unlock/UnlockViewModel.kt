@@ -81,11 +81,13 @@ class UnlockViewModel(
         busy = true
         viewModelScope.launch {
             val secret = password.secretChars()
+            // Anotado antes de qualquer espera: se a tela apagar daqui em diante, o cofre não abre.
+            val lockRequestsBefore = vault.lockRequestCount
             try {
                 // Conta antes de testar: quem fechar o app no meio do cálculo não escapa da contagem.
                 // Se ainda há espera a cumprir, a senha nem chega a ser testada.
                 if (!settings.recordUnlockAttempt(clock.elapsedMillis(), clock.bootCount())) return@launch
-                when (val result = vault.unlock(secret)) {
+                when (val result = vault.unlock(secret, lockRequestsBefore)) {
                     is UnlockResult.Success -> {
                         settings.resetFailedUnlocks()
                         error = null
@@ -131,6 +133,8 @@ class UnlockViewModel(
         if (busy || prompting) return
         prompting = true
         viewModelScope.launch {
+            // Anotado antes de pedir a digital: se a tela apagar com o pedido aberto, o cofre não abre.
+            val lockRequestsBefore = vault.lockRequestCount
             val result = try {
                 biometrics.unlock(activity)
             } finally {
@@ -138,7 +142,7 @@ class UnlockViewModel(
             }
             when (result) {
                 is BiometricUnlockResult.Unlocked -> try {
-                    when (val unlocked = vault.unlockWithKey(result.vaultKey)) {
+                    when (val unlocked = vault.unlockWithKey(result.vaultKey, lockRequestsBefore)) {
                         is UnlockResult.Success -> {
                             settings.resetFailedUnlocks()
                             error = null
