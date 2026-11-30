@@ -21,6 +21,7 @@ import io.github.danielfreitasdev.sigilo.testing.FakeBiometrics
 import io.github.danielfreitasdev.sigilo.testing.FakeMonotonicClock
 import io.github.danielfreitasdev.sigilo.testing.GatedArgon2id
 import io.github.danielfreitasdev.sigilo.ui.settings.MasterPasswordViewModel
+import java.nio.file.Files
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -187,6 +188,29 @@ class UnlockLockoutTest {
 
         assertIs<VaultState.Locked>(vault.state.value)
         assertNull(viewModel.error)
+    }
+
+    @Test
+    fun `erro de leitura do cofre nao zera a contagem de tentativas`() {
+        runBlocking {
+            vault.create(master.toCharArray())
+            vault.lock()
+            repeat(2) { assertTrue(settings.recordUnlockAttempt(clock.elapsed, clock.boot)) }
+        }
+        // No lugar do arquivo do cofre há um diretório: a leitura falha, e não por "não existe".
+        val file = folder.root.toPath().resolve("cofre").resolve("vault.sgl")
+        Files.delete(file)
+        Files.createDirectory(file)
+        val viewModel = unlockViewModel()
+        pumpUntil("as preferências") { viewModel.settingsLoaded }
+        viewModel.password.setTextAndPlaceCursorAtEnd("um palpite qualquer")
+
+        viewModel.unlockWithPassword()
+        pumpUntil("a tentativa terminar") { !viewModel.busy }
+        settle()
+
+        assertEquals(UnlockError.Storage, viewModel.error)
+        assertEquals(3, attempts(), "o erro de leitura zerou a contagem")
     }
 
     @Test

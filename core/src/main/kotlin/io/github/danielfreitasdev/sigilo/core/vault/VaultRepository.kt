@@ -339,7 +339,14 @@ class VaultRepository(
 
         // O principal não abriu. Antes de culpar a senha, tenta a versão anterior: um bit trocado na
         // chave embrulhada do principal é indistinguível de "senha errada", e só a cópia desempata.
-        val fallback = storage.readBackup()?.let { tryOpen(it, source, keyFor) }
+        val fallback = try {
+            storage.readBackup()
+        } catch (e: IOException) {
+            // O principal foi lido e recusou a chave. Uma cópia que não se deixa ler não muda essa
+            // resposta: sem isto, "senha incorreta" virava "erro de armazenamento", que não conta
+            // como tentativa. Com o principal ilegível, o erro de leitura é mesmo a resposta.
+            if (primary is OpenAttempt.Rejected) null else throw e
+        }?.let { tryOpen(it, source, keyFor) }
         if (fallback is OpenAttempt.Opened) {
             // A recuperação fica para o próximo desbloqueio: a cópia continua onde está.
             if (lockRequests.get() != lockRequestsBefore) return interrupted(fallback.session)

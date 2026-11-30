@@ -1052,6 +1052,18 @@ class VaultRepositoryTest {
     }
 
     @Test
+    fun `senha errada com a copia de seguranca ilegivel continua sendo senha errada`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        Files.deleteIfExists(backupFile)
+        Files.createDirectory(backupFile)
+
+        // "Erro de armazenamento" aqui tiraria a tentativa da contagem do freio contra palpites.
+        assertEquals(UnlockResult.WrongPassword, repository().unlock("um palpite errado".toCharArray()))
+    }
+
+    @Test
     fun `pedido de trancar feito depois de o chamador anotar a contagem impede o cofre de abrir`() = scope.runTest {
         val first = repository()
         first.create(master.toCharArray())

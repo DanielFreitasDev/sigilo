@@ -118,7 +118,8 @@ class UnlockViewModel(
                     }
                 }
             } catch (_: IOException) {
-                settings.resetFailedUnlocks()
+                // A tentativa continua contada: um erro de leitura não prova que a senha estava
+                // certa, e zerar aqui desligaria o freio para quem conseguisse provocar o erro.
                 error = UnlockError.Storage
             } finally {
                 secret.fill('\u0000')
