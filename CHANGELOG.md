@@ -3,7 +3,7 @@
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o
 [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
-## [1.2.0] - 2026-11-29
+## [1.2.0] - 2026-11-30
 
 Versão de segurança, resultado de uma auditoria completa do app (o registro está em
 `docs/AUDITORIA.md`). Quem usa a 1.1.0 instala por cima: o cofre, o histórico e os backups continuam

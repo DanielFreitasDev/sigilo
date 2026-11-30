@@ -11,13 +11,13 @@ parênteses (`COF-01`, `SUI-01`...) são os dos achados, listados na seção 2.
 | | |
 | --- | --- |
 | Pedidos do dono levantados | 45, em 3 sessões |
-| Pedidos confirmados na prática | 44 de 45 neste commit; o 45º é a própria publicação (P43), registrada no commit seguinte |
+| Pedidos confirmados na prática | 45 de 45 |
 | Pedidos que precisaram de correção ou de teste novo | 17 (P02, P04, P08, P10 a P14, P16 a P18, P26 a P29, P34 e P35) |
-| Achados, ao todo | 1 crítico, 2 altos, 16 médios, 57 baixos e 31 informativos |
-| Achados corrigidos nesta versão | 1 crítico, 2 altos, 16 médios, 40 baixos e 2 informativos. Deles, 1 alto, 6 médios e 16 baixos foram defeitos e lacunas que as revisões independentes acharam nas próprias correções, antes de publicar |
-| Achados aceitos ou à espera do dono | 17 baixos e 29 informativos (seções 2.4 e 4) |
+| Achados, ao todo | 1 crítico, 2 altos, 16 médios, 59 baixos e 33 informativos |
+| Achados corrigidos nesta versão | 1 crítico, 2 altos, 16 médios, 42 baixos e 2 informativos. Deles, 1 alto, 6 médios e 18 baixos foram defeitos e lacunas que as revisões independentes acharam nas próprias correções, antes de publicar |
+| Achados aceitos ou à espera do dono | 17 baixos e 31 informativos (seções 2.4 e 4) |
 | Testes automatizados | de 297 para 562 (147 no núcleo, 415 no app), mais 8 em Android emulado |
-| Versão publicada | 1.2.0 (o link e a conferência dos arquivos entram no commit seguinte à publicação) |
+| Versão publicada | [1.2.0](https://github.com/DanielFreitasDev/sigilo/releases/tag/v1.2.0), publicada em 30/11/2026 |
 
 O achado crítico: a senha mestra digitada para abrir o cofre continuava no histórico de "desfazer"
 do campo, e um Ctrl+Z num teclado físico a devolvia com o Sigilo trancado (`SUI-01`). Foi
@@ -155,7 +155,7 @@ Coluna "Evidência": classes de teste em `core/src/test` e `app/src/test` (rodam
 | P40 | Validar na prática; todo pedido sem teste ganha um | Cada pedido com teste automatizado ou execução | `[x]` | colunas "Evidência" e "Ação" acima; 17 pedidos ganharam teste novo, correção ou os dois | — |
 | P41 | Auditoria de segurança completa | Cada área do pedido coberta, com ferramentas e achados registrados | `[x]` | seção 2 | — |
 | P42 | Corrigir tudo com teste, pela causa raiz, sem enfraquecer testes | Cada correção com teste que falha sem ela; nenhum teste antigo afrouxado | `[x]` | seção 2.3; o revisor independente desfez cada correção e viu o teste falhar em 16 de 17 commits (o 17º não tem como ser testado fora de um Android) | — |
-| P43 | Publicar: commits pequenos, CHANGELOG, SemVer, push, tag, release, CI verde | Release 1.2.0 com os ativos certos e CI verde | `[ ]` | em andamento: este é o commit da versão. A tag, a release, o CI e a conferência dos arquivos são registrados no commit seguinte | — |
+| P43 | Publicar: commits pequenos, CHANGELOG, SemVer, push, tag, release, CI verde | Release 1.2.0 com os ativos certos e CI verde | `[x]` | 72 commits (`git log 5f60611..v1.2.0`), cada um com o porquê na mensagem; `CHANGELOG.md` e versão 1.2.0 (`versionCode` 3); pull request nº 2 com o CI verde (execução 46397264648); `main` avançado por fast-forward até `6f24e9e`, com o CI verde de novo (execução 46398613775, os dois jobs); tag `v1.2.0` nesse commit; release com `sigilo-1.2.0.apk` e `sigilo-1.2.0.apk.sha256`. O APK baixado da release é idêntico, byte a byte, ao que foi testado no emulador (SHA-256 `0a76722a…1788`, o mesmo que o GitHub informa) | — |
 | P44 | Manter a compatibilidade com cofres existentes | Cofres da 1.0.0 e da 1.1.0 abrem; a 1.2.0 instala por cima da 1.1.0 | `[x]` | o formato do arquivo não mudou (versão 1); `VaultCompatibilityTest` (cofre gravado pela 1.0.0); fuzzing com toda inversão de bit desse arquivo; "cofre criado com senha mestra de dez caracteres continua abrindo" (`SigiloAppTest`); emulador U1 a U3: a 1.2.0 instalou por cima da 1.1.0 publicada com "Success"; `vault.sgl` e `vault.bak` idênticos byte a byte antes e depois; cofre aberto pela digital e pela senha mestra, com os 3 itens e o histórico | — |
 | P45 | Sem `push --force`, sem reescrever histórico, sem apagar dados, sem commitar segredos | Histórico publicado intacto e sem segredos | `[x]` | o `main` só avançou (fast-forward); gitleaks e trufflehog sem achados em todo o histórico; as senhas da chave de assinatura não aparecem no histórico nem nos APKs (busca feita sem exibi-las) | — |
 
@@ -269,6 +269,8 @@ versão 1.2.0, com a explicação de cada um.
 | R5-02 | Média | A1, com o cofre aberto e o armazenamento falhando | Achado na quinta revisão, em código anterior à auditoria: a troca de senha mestra zerava a contagem de tentativas sempre que o armazenamento falhava, mesmo se a falha viesse da própria contagem ou de depois de um palpite recusado; e o diálogo da senha mestra não tratava a falha, que derrubava o app | Uma regra só para os três lugares que conferem a senha mestra: a tentativa em curso só sai da contagem se foi contada e se a senha não chegou a ser recusada; as anteriores nunca são apagadas | `UnlockLockoutTest` (4 testes novos) |
 | R5-01 | Baixa | — | No desbloqueio, um palpite já recusado sairia da contagem se a releitura das preferências falhasse em seguida (não reproduzido sem injetar a falha) | A mesma regra | `UnlockLockoutTest` ("palpite recusado continua contado...") |
 | R5-03 | Baixa | — | A varredura de janelas descartava o código que vinha depois de um comentário de bloco na mesma linha, e não conhecia alguns diálogos do sistema de views | Comentários apagados por trecho; nomes acrescentados | `OwnWindowsTest` |
+| R6-01 | Baixa | — | Achado na sexta revisão: o teste da senha atual recusada, na troca de senha mestra, não provocava falha nenhuma; voltar a zerar a contagem inteira passava em todos os testes | O teste faz a releitura das preferências falhar depois da recusa e exige a contagem intacta | `UnlockLockoutTest` |
+| R6-02 | Baixa | — | A varredura de janelas tomava por comentário uma barra com asterisco ou duas barras dentro de um texto entre aspas, e escondia o código seguinte | A varredura percorre o texto sabendo o que é comentário, texto entre aspas e código | `OwnWindowsTest` |
 | SUP-01 | Média | A5 | Nenhuma conferência do conteúdo das dependências | `gradle/verification-metadata.xml` (596 componentes) | adulterar um hash derruba o build |
 | CRI-04 | Baixa | A5 | A igualdade entre o Argon2id nativo e a implementação de referência só era provada à mão, fora do CI: uma atualização da biblioteca que mudasse o resultado deixaria os cofres sem abrir | Job novo no CI roda os testes instrumentados num emulador | o próprio job, que passou no GitHub (D10) |
 | SUP-04, SAS-04 | Baixa | A5 | Actions do CI por tag móvel e 3 versões atrás | Última versão estável, fixada pelo commit; Dependabot | os 5 SHAs conferidos no GitHub |
@@ -301,6 +303,11 @@ versão 1.2.0, com a explicação de cada um.
   outros lugares que conferem a senha mestra, achou o defeito irmão na troca de senha mestra, em
   código anterior à auditoria (`R5-02`). Corrigido, com os três lugares passando a seguir uma regra
   só.
+- Um sexto revisor examinou os 2 commits seguintes e respondeu à pergunta que importava antes de
+  publicar: não há sequência de eventos, nas três telas que conferem a senha mestra, em que um palpite
+  errado deixe de ser contado, erros anteriores sejam apagados ou uma espera seja encurtada. Aprovou os
+  dois commits e apontou duas lacunas nos testes (`R6-01` e `R6-02`), corrigidas no commit seguinte à
+  versão, sem tocar no app.
 - A suíte travou uma vez. Uma execução completa ficou sete horas parada num teste de tela: a thread
   principal do teste estava estacionada esperando uma gravação nas preferências, e nenhuma outra
   thread tinha trabalho a fazer. O defeito é da base dos testes, e não do app, que nunca estaciona a
@@ -350,6 +357,7 @@ versão 1.2.0, com a explicação de cada um.
 | SUP-06 | Info | Bibliotecas com CVE só no classpath do plugin de build | Fora do APK; o plugin já é o mais recente |
 | SUP-09 | Info | O Robolectric baixa a imagem do Android por fora da conferência | Só afeta testes |
 | R3-08 | Info | O olho de um campo de senha se fecha em 30 s mesmo no meio da digitação | Deliberado (D17): basta tocar no olho de novo |
+| R6-03, R6-04 | Info | Suspeitas da sexta revisão, não reproduzidas: no diálogo da senha mestra, uma falha da ação confirmada chama o perdão depois de a contagem já ter sido zerada (hoje sem efeito); e o cadastro da biometria não trata um erro raro do Keystore no último passo, o que fecharia o app | Ficam como trabalho futuro (seção 4). Nenhuma abre o cofre nem enfraquece o freio de tentativas |
 | REV-07, REV-09 | — | Documentação desatualizada; limite de tamanho só na camada do app | Documentação refeita nesta versão; limite mantido onde o arquivo é lido |
 | R2-10 (parte) | Info | A lista de hashes das dependências foi gerada do que já estava baixado, sem conferir as assinaturas dos autores; o conteúdo decifrado passa por uma `String` que não dá para zerar | Confiança no primeiro uso: impede mudança dali em diante. Conferir assinaturas exigiria manter um chaveiro de cada autor. A `String` é limite da leitura de JSON, já descrito no modelo de segurança |
 
@@ -406,7 +414,7 @@ Escolhas feitas sem o dono presente, sempre pela opção mais conservadora.
 | D16 | O cofre só sai do app com a senha mestra, inclusive na cópia manual e no envio (`R2-09`). | O revisor mostrou que o argumento usado para o backup automático valia igual para as duas saídas manuais. Havia duas opções: aceitar o risco (quem tem o cofre aberto já vê as senhas) ou pedir a senha. Ficou a mais conservadora: um arquivo levado hoje abre para sempre com a senha de hoje, sem precisar do celular. O custo é digitar a senha mestra ao fazer um backup manual. |
 | D17 | A senha revelada num campo de digitação também se oculta sozinha em 30 segundos. | Uma regra só para toda senha à mostra. Se o dono ainda estiver digitando, basta tocar no olho de novo. |
 | D18 | Limite de 20 minutos nas tarefas de teste e um ajudante próprio no lugar de `runBlocking` nos testes de tela. | Um teste que não termina tem de virar falha em minutos, e não uma execução parada (seção 2.3). |
-| D15 | Ligar no GitHub os alertas do Dependabot e a proteção contra `push --force` e contra apagar o `main` e as tags `v*`. | Fecha o `HIS-02`. É reversível nas configurações do repositório. Aplicado depois da publicação e registrado no commit seguinte. |
+| D15 | Ligar no GitHub os alertas do Dependabot e a proteção contra `push --force` e contra apagar o `main` e as tags `v*`. | Fecha o `HIS-02`. Aplicado depois da publicação: alertas do Dependabot ligados e duas regras do repositório (Settings, Rules), "Proteger o main" e "Proteger as tags de versão", que barram o `push --force` e a exclusão do `main` e das tags `v*`, e a alteração de uma tag de versão já criada. Não mudam o trabalho normal (push comum e tags novas continuam valendo) e podem ser desligadas ou apagadas na mesma tela. |
 
 ## 4. O que depende do dono
 
@@ -422,11 +430,12 @@ Nada disto impede o uso da 1.2.0. Em ordem de importância:
 | 6 | Passar a assinar as tags, e conferir se a conta do GitHub usa verificação em duas etapas (`SUP-02`). | As tags do projeto, inclusive a `v1.2.0`, não são assinadas: não há chave de assinatura (GPG ou SSH) configurada nesta máquina, e criar uma em nome do dono é decisão dele. A configuração da conta não é visível daqui. |
 | 7 | Revisar os pull requests que o Dependabot abrir. | Ele passa a propor atualizações toda semana. Os de bibliotecas do Gradle vão falhar no CI até alguém regenerar o `gradle/verification-metadata.xml` (comando no `AGENTS.md`) e ler a diferença. É de propósito: nenhuma dependência nova entra sem que alguém confira o que mudou. |
 | 8 | Decidir os ajustes visuais com a fonte em 200% (`EFL-03` a `EFL-05`). | Nome do item cortado na lista, texto rolando por baixo do botão de voltar e o aviso "já existe um cofre" que some rápido. Nenhum afeta a segurança; mexer no desenho das telas é escolha do dono. |
-| 9 | Limpeza local, quando quiser. | Nada foi apagado. Ficaram: os dois emuladores da auditoria (`sigilo_auditoria` e `sigilo_verificador`, 4,5 GB em `~/.android/avd/`), o branch `ci/experimento-emulador` no GitHub (do pull request nº 1, fechado sem mesclar), os relatórios dos agentes em `~/backups/sigilo/2026-11-29-auditoria-relatorios/` e a cópia de antes da auditoria em `~/backups/sigilo/2026-11-29-pre-auditoria/` (que inclui a chave: só apague depois do item 1). |
+| 9 | Limpeza local, quando quiser. | Nada foi apagado. Ficaram: os dois emuladores da auditoria (`sigilo_auditoria` e `sigilo_verificador`, 4,5 GB em `~/.android/avd/`), dois branches no GitHub que já cumpriram o papel (`auditoria/2026-11-29`, do pull request nº 2, e `ci/experimento-emulador`, do nº 1, fechado sem mesclar), os relatórios dos agentes em `~/backups/sigilo/2026-11-29-auditoria-relatorios/` e a cópia de antes da auditoria em `~/backups/sigilo/2026-11-29-pre-auditoria/` (que inclui a chave: só apague depois do item 1). |
 | 10 | Corrigir, se quiser, as notas da release 1.0.0 (`SUP-03`). | Elas dizem "build determinístico", o que não se confirmou. As da 1.1.0 e da 1.2.0 já explicam a variação. |
 Trabalho futuro já registrado, sem urgência: comprometer a cifra com a chave quando o formato do
-arquivo precisar mudar por outro motivo (`CRI-01`, D4) e calibrar um teto para o medidor de força num
-aparelho real (`FUZ-03`, D8).
+arquivo precisar mudar por outro motivo (`CRI-01`, D4); calibrar um teto para o medidor de força num
+aparelho real (`FUZ-03`, D8); e as duas suspeitas da última revisão (`R6-03` e `R6-04`), a começar
+pelo erro raro do Keystore no cadastro da biometria, que pede um aparelho real para reproduzir.
 
 ## 5. Validação num Android emulado
 
@@ -475,7 +484,33 @@ Emulador sem PIN, instalação limpa do candidato:
 | F7: release | Captura preta em todas as telas e diálogos testados; logcat sem senhas |
 | F8: desfazer no release | Três Ctrl+Z: o campo continua vazio |
 
-A instalação do APK final por cima da 1.1.0 publicada é registrada no commit seguinte à publicação.
+### Terceira rodada: conferência final e o APK publicado
+
+Conferência do último candidato, num emulador sem PIN:
+
+| Etapa | Resultado |
+| --- | --- |
+| "Salvar uma cópia agora" e "Enviar para outro aparelho" | Pedem a senha mestra; com a senha errada, nem o seletor de arquivos nem o compartilhamento abrem; com a certa, abrem, e o arquivo salvo começa com `SGLV` |
+| Diálogo aberto, app 20 s fora da frente | O diálogo volta com o que foi digitado, e o cofre segue aberto |
+| Diálogo ou folha de sugestões aberta, app 75 s fora da frente | Em 14 e 12 capturas seguidas na volta, só a tela de desbloqueio; nenhuma mostra o diálogo, as senhas sugeridas ou a lista |
+| Olho do campo de senha | Texto revelado volta a ser bolinhas em menos de 40 s, sem toque |
+| Freio de tentativas | Quinto erro: espera de 30 s, com o campo desabilitado; depois dela, a senha certa abre |
+| Release: diálogo da senha mestra | Captura toda preta, inclusive com a senha digitada e o teclado aberto |
+| "Abrir com", com cofre existente | Recusa com aviso; o `vault.sgl` fica com o mesmo hash |
+
+O arquivo publicado (`sigilo-1.2.0.apk`, SHA-256 `0a76722a713872959168d366068f74311f1388dbcef9716763e4c3de2ae21788`), num
+emulador com PIN e digital:
+
+| Etapa | Resultado |
+| --- | --- |
+| A 1.1.0 publicada instalada do zero; cofre com 3 itens, histórico e biometria | Feito |
+| `adb install -r` do arquivo publicado, por cima | "Success"; versão 1.2.0, `versionCode` 3, assinatura v3 |
+| Arquivos do cofre e das preferências | SHA-256 idênticos antes e depois |
+| Abrir | Pela digital e pela senha mestra; 3 itens, histórico e ajustes mantidos |
+| Usar na 1.2.0 | Troca de senha grava e o histórico ganha a senha anterior; "Salvar uma cópia agora" pede a senha mestra; "Sobre" mostra 1.2.0 |
+| Proteções | Captura preta; só as permissões esperadas; sem `DEBUGGABLE` nem `ALLOW_BACKUP` |
+
+O hash do APK instalado no emulador foi conferido de novo, fora do agente: é o do arquivo publicado.
 
 O que o emulador não confirma, e fica para um aparelho real: o chip StrongBox, o Google Drive como
 destino do backup automático, o gerenciador de arquivos da Samsung e a assinatura v3.
@@ -497,6 +532,8 @@ destino do backup automático, o gerenciador de arquivos da Samsung e a assinatu
 | 6 | 1 revisor independente | Opus, alto | Revisar os 7 commits que responderam à terceira revisão e a mudança na base dos testes |
 | 6 | 1 de emulador (retomado) | Sonnet, alto | Conferência final do candidato: senha mestra na cópia e no envio, diálogos ao sair e voltar, freio de tentativas |
 | 7 | 1 revisor independente | Opus, alto | Revisar os 3 commits que responderam à quarta revisão |
+| 8 | 1 revisor independente | Opus, alto | Última revisão antes de publicar: os 2 commits que responderam à quinta |
+| 8 | 1 de emulador (retomado) | Sonnet, alto | Instalar a 1.1.0 publicada do zero e o APK final por cima |
 
 O fio principal fez a triagem de cada relatório, escreveu as correções do núcleo, da autenticação e
 da interface, integrou os patches dos agentes depois de conferi-los (os SHAs das actions foram
