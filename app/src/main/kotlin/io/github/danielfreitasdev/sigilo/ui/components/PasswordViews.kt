@@ -23,7 +23,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +52,7 @@ import io.github.danielfreitasdev.sigilo.core.strength.PasswordStrength
 import io.github.danielfreitasdev.sigilo.ui.theme.LocalSigiloColors
 import io.github.danielfreitasdev.sigilo.ui.theme.PasswordTextStyle
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 
 /** Sempre o mesmo número de bolinhas: a máscara não entrega nem o tamanho da senha. */
 private const val MASK = "••••••••••••"
@@ -57,6 +60,26 @@ private const val MASK = "••••••••••••"
 /** Caracteres que passam pela tela enquanto a senha "se decifra". Só os que não se confundem entre si. */
 private const val CIPHER_GLYPHS = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789#@%&*+=?"
 private const val DECIPHER_MILLIS = 420
+
+/** Quanto tempo uma senha guardada fica à mostra depois de revelada, antes de se ocultar sozinha. */
+const val REVEAL_MILLIS = 30_000L
+
+/**
+ * O estado "revelada" de uma senha guardada no cofre. Começa oculta e, depois de revelada, volta a
+ * se ocultar sozinha em [REVEAL_MILLIS]: uma senha esquecida à mostra, com o celular na mesa, não
+ * fica na tela até o bloqueio automático chegar.
+ */
+@Composable
+fun rememberReveal(): MutableState<Boolean> {
+    val revealed = remember { mutableStateOf(false) }
+    LaunchedEffect(revealed.value) {
+        if (revealed.value) {
+            delay(REVEAL_MILLIS)
+            revealed.value = false
+        }
+    }
+    return revealed
+}
 
 /**
  * Mostra uma senha em fonte de largura fixa, com números e símbolos coloridos; ou a máscara.

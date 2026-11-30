@@ -48,6 +48,7 @@ import io.github.danielfreitasdev.sigilo.ui.components.SecretField
 import io.github.danielfreitasdev.sigilo.ui.components.SectionLabel
 import io.github.danielfreitasdev.sigilo.ui.components.SigiloCard
 import io.github.danielfreitasdev.sigilo.ui.components.StrengthMeter
+import io.github.danielfreitasdev.sigilo.ui.components.rememberReveal
 import io.github.danielfreitasdev.sigilo.ui.generator.GeneratorController
 import io.github.danielfreitasdev.sigilo.ui.generator.GeneratorPanel
 import io.github.danielfreitasdev.sigilo.ui.generator.SuggestionAction
@@ -154,7 +155,7 @@ fun ChangePasswordScreen(id: String, onBack: () -> Unit, onSaved: (newPassword: 
             )
 
             // A senha atual fica à mão: o sistema costuma pedi-la antes de aceitar a nova.
-            var revealed by remember { mutableStateOf(false) }
+            var revealed by rememberReveal()
             val currentLabel = stringResource(R.string.label_current_password)
             SigiloCard {
                 FieldLabel(stringResource(R.string.change_step_current))

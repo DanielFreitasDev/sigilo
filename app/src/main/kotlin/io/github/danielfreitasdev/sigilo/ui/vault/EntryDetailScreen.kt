@@ -74,6 +74,7 @@ import io.github.danielfreitasdev.sigilo.ui.components.SegmentPosition
 import io.github.danielfreitasdev.sigilo.ui.components.SigiloCard
 import io.github.danielfreitasdev.sigilo.ui.components.StrengthMeter
 import io.github.danielfreitasdev.sigilo.ui.components.expiredLabel
+import io.github.danielfreitasdev.sigilo.ui.components.rememberReveal
 import io.github.danielfreitasdev.sigilo.ui.guardVaultWrite
 import io.github.danielfreitasdev.sigilo.ui.rememberSecretCopier
 import io.github.danielfreitasdev.sigilo.ui.theme.LocalSigiloColors
@@ -302,7 +303,7 @@ internal fun RevealButton(revealed: Boolean, onToggle: () -> Unit) {
 
 @Composable
 private fun CurrentPasswordCard(entry: VaultEntry, strength: PasswordStrength?, onCopy: (String, String) -> Unit) {
-    var revealed by remember { mutableStateOf(false) }
+    var revealed by rememberReveal()
     val label = stringResource(R.string.label_password)
     SigiloCard {
         FieldLabel(stringResource(R.string.detail_current_password))
@@ -389,7 +390,7 @@ private fun RotationCard(entry: VaultEntry, expiry: Expiry) {
 
 @Composable
 private fun HistoryRow(record: PasswordRecord, position: SegmentPosition, onCopy: (String, String) -> Unit, onDelete: () -> Unit) {
-    var revealed by remember { mutableStateOf(false) }
+    var revealed by rememberReveal()
     val label = stringResource(R.string.label_old_password)
     Segment(position) {
         Column(Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp, end = 4.dp)) {
