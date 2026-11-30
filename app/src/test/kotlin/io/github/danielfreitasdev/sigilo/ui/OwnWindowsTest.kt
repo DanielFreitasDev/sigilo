@@ -10,7 +10,8 @@ import org.junit.Test
  * cofre ganha quando o app sai da frente não os alcança. Os do app passam por `SigiloAlertDialog` e
  * `SigiloBottomSheet` (`ui/components/Windows.kt`), que somem enquanto o cofre está coberto. Este
  * teste barra o uso direto dos componentes que abrem janela, para que uma tela nova não reabra o
- * defeito sem ninguém notar.
+ * defeito sem ninguém notar. É uma grade de proteção, e não uma prova: pega os jeitos conhecidos de
+ * abrir uma janela, pelo nome. Um componente novo que abra janela entra na lista.
  */
 class OwnWindowsTest {
     private val sources = generateSequence(File(checkNotNull(System.getProperty("user.dir"))).absoluteFile) { it.parentFile }
@@ -23,7 +24,7 @@ class OwnWindowsTest {
     private val names =
         "AlertDialog|BasicAlertDialog|ModalBottomSheet|Dialog|Popup|PopupWindow|DropdownMenu|ExposedDropdownMenu|" +
             "ExposedDropdownMenuBox|DatePickerDialog|TimePickerDialog|TooltipBox|BasicTooltipBox|PlainTooltip|RichTooltip|" +
-            "BottomSheetDialog|DialogFragment"
+            "BottomSheetDialog|BottomSheetDialogFragment|DialogFragment|ComponentDialog|AppCompatDialog|PopupMenu|ListPopupWindow"
 
     /**
      * Uso pelo nome simples ou pelo nome completo do pacote: chamada com parênteses, só com a lambda
@@ -35,25 +36,16 @@ class OwnWindowsTest {
     /** Import de qualquer desses componentes, de qualquer pacote que não o do app, com ou sem apelido. */
     private val import = Regex("""^import\s+(?!io\.github\.danielfreitasdev\.)[\w.]+\.($names)(\s+as\s+\w+)?\s*$""")
 
-    /** As linhas de código, com o número de cada uma: sem comentários de linha nem de bloco. */
+    private val blockComment = Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL)
+    private val lineComment = Regex("""//.*""")
+
+    /**
+     * As linhas de código, com o número de cada uma. Os comentários são apagados por trecho, e não
+     * por linha: o código que vem depois de um comentário de bloco, na mesma linha, continua valendo.
+     */
     private fun code(text: String): List<IndexedValue<String>> {
-        var inBlock = false
-        return text.lines().withIndex().filter { (_, line) ->
-            val trimmed = line.trim()
-            when {
-                inBlock -> {
-                    if ("*/" in trimmed) inBlock = false
-                    false
-                }
-
-                trimmed.startsWith("/*") -> {
-                    inBlock = "*/" !in trimmed
-                    false
-                }
-
-                else -> !trimmed.startsWith("//")
-            }
-        }
+        val withoutBlocks = blockComment.replace(text) { match -> match.value.replace(Regex("[^\n]"), " ") }
+        return withoutBlocks.lines().map { lineComment.replace(it, "") }.withIndex().filter { it.value.isNotBlank() }
     }
 
     private fun offences(text: String): List<String> = code(text).filter { (_, line) ->
@@ -86,7 +78,12 @@ class OwnWindowsTest {
             "    ModalBottomSheet (onDismissRequest = dismiss) {}",
             "    AlertDialog.Builder(context).setMessage(senha).show()",
             "    val janela = PopupWindow(view, 100, 100)",
-            "    * 2 + Popup { }.hashCode()"
+            "    * 2 + Popup { }.hashCode()",
+            "    /* nota */ Popup { Text(senha) }",
+            "    androidx.activity.ComponentDialog(context).show()",
+            "    val menu = android.widget.PopupMenu(context, anchor)",
+            "    val lista = ListPopupWindow(context)",
+            "class Folha : BottomSheetDialogFragment() {"
         )
         val fine = listOf(
             "    SigiloAlertDialog(onDismissRequest = {}, confirmButton = {})",
