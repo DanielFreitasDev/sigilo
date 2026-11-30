@@ -75,7 +75,7 @@ class PasswordGenerator(private val random: Random) {
 
     /**
      * Monta uma senha em volta de [WordPasswordSpec.word]: a palavra continua reconhecível
-     * ("Daniel" vira "D@n!3l"), e um trecho aleatório é colado nela.
+     * ("Marina" vira "M@r!na"), e um trecho aleatório é colado nela.
      *
      * A palavra sozinha, mesmo com trocadilhos, é fraca: programas de quebra de senha conhecem
      * essas substituições. A força de verdade vem do trecho aleatório, que cresce com a

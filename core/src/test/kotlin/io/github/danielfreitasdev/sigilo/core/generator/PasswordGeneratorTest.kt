@@ -245,4 +245,18 @@ class PasswordGeneratorTest {
         assertEquals(listOf("fixa"), generator.suggestions(5) { "fixa" })
         assertEquals(emptyList(), generator.suggestions(5, exclude = setOf("fixa")) { "fixa" })
     }
+
+    @Test
+    fun `os exemplos da documentacao sao trocadilhos que o gerador produz de verdade`() {
+        // O README e a documentação do código mostram estes exemplos. Uma versão anterior mostrava
+        // trocadilhos com mais trocas do que o gerador faz numa palavra desse tamanho.
+        fun produces(word: String, disguised: String): Boolean = (1L..3_000L).any { seed ->
+            Difficulty.entries.any { difficulty ->
+                PasswordGenerator(Random(seed)).fromWord(WordPasswordSpec(word, difficulty))?.contains(disguised) == true
+            }
+        }
+
+        assertTrue(produces("cachorro", "C@ch0rro"), "README: cachorro vira C@ch0rro")
+        assertTrue(produces("Marina", "M@r!na"), "documentação do gerador: Marina vira M@r!na")
+    }
 }

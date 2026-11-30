@@ -58,7 +58,7 @@ prazo está chegando e sugere a próxima.
 | **Validade** | Informe de quanto em quanto tempo o sistema exige troca. O que está vencendo ou vencido vai para o topo da lista. |
 | **Troca guiada** | A tela de troca deixa a senha atual à mão, sugere a nova e avisa se ela já foi usada naquele item. |
 | **Sugestões aleatórias** | Quatro níveis de dificuldade, com controle de tamanho e de tipos de caractere. |
-| **Sugestões com palavra** | A partir de uma palavra sua, com trocadilhos: `cachorro` vira `C@ch0rr0` mais um trecho aleatório. |
+| **Sugestões com palavra** | A partir de uma palavra sua, com trocadilhos: `cachorro` vira `C@ch0rro` mais um trecho aleatório. |
 | **Força de verdade** | Nota e tempo estimado de quebra, reconhecendo palavras em português, nomes e trocadilhos previsíveis. |
 | **Senha mestra ou biometria** | A digital abre o cofre por uma chave guardada no chip de segurança do aparelho. |
 | **Backup automático** | Um arquivo cifrado, regravado a cada mudança do cofre e conferido depois de gravar. |
