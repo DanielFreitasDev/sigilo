@@ -291,6 +291,9 @@ build trocada ou por um APK que não é o que o projeto publicou.
 - **CI.** As actions do GitHub são fixadas pelo commit, não por uma etiqueta que pode ser movida, e
   rodam só com permissão de leitura. Um passo lê as permissões do APK de release já compilado e
   reprova qualquer uma além das duas do app: é o que impede `INTERNET` de entrar por uma biblioteca.
+  Um segundo job roda num emulador os testes que precisam de um Android de verdade: o Keystore e a
+  comparação do Argon2id nativo, que deriva a chave do cofre, com a implementação de referência. Os
+  de biometria ficam de fora dele, porque o emulador do CI não tem digital cadastrada.
 - **APK publicado.** O APK é montado e assinado na máquina do mantenedor, com uma chave que não fica
   no repositório. A página de cada release traz o SHA-256 do arquivo e a impressão digital do
   certificado, que é a mesma desde a 1.0.0. A partir da 1.2.0 a assinatura usa o esquema v3 do
@@ -349,9 +352,11 @@ Tudo foi validado em emulador (Android 16) e nos testes automatizados. A atualiz
 cima. O cofre abriu com a digital e com a senha mestra, com o histórico intacto. A 1.2.0 passou pelo
 mesmo teste sobre a 1.1.0 publicada.
 
-No aparelho real, ainda falta conferir três coisas:
+No aparelho real, ainda falta conferir:
 
 - o chip StrongBox. A reserva para o TEE tem teste, mas não foi exercitada num chip que falhe de
   verdade. O emulador não tem hardware seguro: nele o Keystore guarda a chave em software;
 - o Google Drive como destino do backup automático;
+- a instalação de um APK com assinatura v3 por cima de um v2 (no emulador funcionou) e o "Abrir com"
+  no gerenciador de arquivos da fabricante do aparelho;
 - o vidro fosco e as animações na tela e no processador do aparelho.
