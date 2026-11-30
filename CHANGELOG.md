@@ -3,6 +3,113 @@
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o
 [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.2.0] - 2026-11-29
+
+Versão de segurança, resultado de uma auditoria completa do app (o registro está em
+`docs/AUDITORIA.md`). Quem usa a 1.1.0 instala por cima: o cofre, o histórico e os backups continuam
+abrindo, e a senha mestra atual continua valendo.
+
+### Segurança
+
+- **Senha mestra recuperável pelo "desfazer".** O campo de senha guardava o texto apagado no
+  histórico de desfazer. Com o aparelho desbloqueado e o Sigilo trancado, um teclado físico e Ctrl+Z
+  devolviam ao campo a senha mestra digitada da última vez, pronta para ser revelada ou reenviada.
+  Campos de senha deixam de ter histórico de desfazer, e toda limpeza apaga o histórico junto.
+- A senha oculta num campo ainda ia em claro para uma segunda propriedade da tela, a que o Android
+  usa no preenchimento automático. As duas propriedades passam a levar só bolinhas.
+- Ativar a biometria, liberar capturas de tela e ligar (ou trocar o destino de) o backup automático
+  passam a pedir a senha mestra, com o mesmo freio de tentativas do desbloqueio. Antes, quem pegasse
+  o celular com o cofre aberto e soubesse o PIN do aparelho podia cadastrar a própria digital e
+  passar a abrir o cofre.
+- "Salvar uma cópia agora" e "Enviar para outro aparelho" também passam a pedir a senha mestra: o
+  cofre só sai do app com ela, mesmo cifrado. Fora do app o arquivo não tem freio de tentativas e
+  abre para sempre com a senha do dia em que saiu.
+- O freio contra tentativas de senha é conferido na mesma gravação que conta a tentativa. Havia um
+  instante, logo ao abrir o app, em que a espera pendente ainda não valia; e a troca de senha mestra
+  não consultava a espera.
+- Senha mestra nova precisa ter 15 caracteres (eram 10), o mínimo do NIST SP 800-63B-4 para uma
+  senha usada sem segundo fator. Um cofre criado com a regra antiga continua abrindo.
+- Recuperação pela cópia interna: se o app morresse num instante exato enquanto consertava um
+  arquivo principal danificado, o cofre inteiro se perdia. A cópia deixa de ser apagada nesse caminho.
+- Um pedido de trancar (a tela apagando) que chegasse durante a abertura do cofre se perdia, e o
+  cofre abria com a tela apagada. O pedido passa a ser contado desde o começo da tentativa.
+- O conteúdo do cofre fica coberto, fora do toque e fora do alcance dos leitores de tela, do
+  instante em que o app sai da frente até a decisão de trancar. Ao trancar, a tela do cofre some no
+  primeiro quadro. Diálogos e folhas (as senhas sugeridas, o pedido da senha mestra), que o Android
+  trata como janelas à parte, deixam de existir enquanto o cofre está coberto e no instante em que
+  ele tranca.
+- Restaurar um backup aproveita só o conteúdo: o cofre restaurado nasce com sal, custo de derivação
+  e chave próprios, e um arquivo com item fora do que o app grava é recusado inteiro. Um backup
+  fabricado podia deixar o cofre com custo de derivação mínimo, com uma chave conhecida por quem o
+  fabricou, ou derrubar a tela inicial a cada abertura.
+- A cópia interna que sobrou de uma troca de senha mestra interrompida na 1.0.0 (e que ainda abria
+  com a senha antiga) é substituída na primeira abertura.
+- O teclado é avisado para não aprender o que é digitado em nenhum campo do app: nome dos itens,
+  usuário, anotações, busca e a palavra do gerador.
+- A prévia do app na lista de recentes fica escondida mesmo com as capturas liberadas (Android 13
+  em diante).
+- Senha revelada volta a ficar oculta sozinha em 30 segundos e vai marcada como dado sensível para
+  o Android. Vale para as senhas guardadas e para a que está sendo digitada num campo.
+- Com a cópia interna ilegível, uma senha errada era tratada como erro de armazenamento, que zerava
+  a contagem de tentativas e desligava o freio. A resposta volta a ser "senha incorreta". Um erro
+  de leitura de verdade não apaga as tentativas anteriores nem conta como mais uma.
+- A senha digitada no diálogo que pede a senha mestra é apagada quando o cofre tranca.
+- A troca de senha mestra zerava a contagem de tentativas quando o armazenamento falhava, mesmo
+  depois de uma senha atual recusada. A contagem das tentativas anteriores não é mais apagada por
+  uma falha de armazenamento, em nenhuma das telas que conferem a senha mestra.
+- O pedido de biometria exige um toque de confirmação: com reconhecimento de rosto de classe forte,
+  o cofre não abre só de olhar.
+- O conteúdo em claro do cofre é zerado na memória assim que é cifrado ou lido.
+- Um arquivo recebido de outro app no meio da criação do cofre não leva mais a senha já digitada
+  para o campo da senha do backup.
+
+### Corrigido
+
+- Tocar num arquivo de backup no gerenciador de arquivos não oferecia o Sigilo em "Abrir com". O
+  Android classifica a extensão `.sgl` com um tipo próprio (o de um formato antigo de editor de
+  texto), e o app só se apresentava para "dados binários". Ele passa a aceitar os dois tipos.
+- O backup automático parava em silêncio quando o app dono do destino lançava um erro inesperado, e
+  uma gravação pela metade podia contar como backup feito. Toda chamada ao destino tem limite de
+  tempo, qualquer erro vira falha avisada, e o destino é conferido ao abrir o app.
+- A cópia manual que falhava apagava o arquivo escolhido mesmo quando ele já era um backup antigo.
+- Metade de um emoji numa senha de item (o campo corta o texto em 128 posições) era gravada como
+  "?": a tela mostrava uma senha e o disco guardava outra.
+- Um backup muito grande e cheio de lixo esgotava a memória ao ser lido.
+- A conta da validade dava a volta com datas absurdas ("vence em -600 milhões de dias").
+- O README mostrava trocadilhos que o gerador não produz.
+- A cor de fundo da tela de abertura tinha ficado com o valor da paleta antiga.
+- Com a fonte do sistema ampliada e o teclado aberto, os botões do diálogo que pede a senha mestra
+  ficavam atrás do teclado. O conteúdo do diálogo passa a rolar.
+- O backup automático continuava "em dia" quando o app perdia a permissão sobre o arquivo de destino
+  (o Android a revoga, por exemplo, quando o arquivo é apagado pelo gerenciador de arquivos). Agora
+  o app tenta regravar e, não conseguindo, avisa.
+- Na troca de senha, o texto copiado para a área de transferência é o que ficou gravado. Com metade
+  de um emoji na senha, o copiado e o gravado saíam diferentes.
+
+### Alterado
+
+- O APK de release passa a ser assinado com o esquema v3, que permite trocar a chave de assinatura
+  no futuro sem desinstalar o app. A chave é a mesma.
+- O build confere o SHA-256 de cada dependência e plugin (`gradle/verification-metadata.xml`), o
+  jar do wrapper é o oficial do Gradle 9.9.3, e o CI usa as actions fixadas pelo commit e reprova um
+  APK com qualquer permissão além das duas do app.
+- O texto do ajuste de capturas de tela deixa de citar a lista de recentes, que agora fica
+  escondida em qualquer caso.
+
+### Adicionado
+
+- Fuzzing do arquivo e do conteúdo do cofre, com uma regressão que roda na suíte normal.
+- Testes de tela para os fluxos que só tinham teste por baixo, um teste que trava as permissões do
+  manifesto e um controle negativo do teste de legibilidade.
+- O APK leva os textos das licenças dos componentes de terceiros, em `assets/licenses/`: Apache 2.0,
+  MIT (argon2kt, Bouncy Castle, zxcvbn4j e os dicionários do zxcvbn-ts), BSD (Protocol Buffers) e
+  OFL (as três fontes). Até a 1.1.0 só o repositório os trazia, e quem baixa o app recebe só o APK.
+  A pasta `licenses/` da raiz passou para `app/src/main/assets/licenses/`.
+- Limite de 20 minutos nas tarefas de teste, e os testes de tela deixam de estacionar a thread
+  principal enquanto esperam: uma execução da suíte tinha ficado horas parada num teste.
+- O CI roda num emulador os testes que precisam de um Android de verdade (Keystore e Argon2id
+  nativo).
+
 ## [1.1.0] - 2026-11-29
 
 Identidade visual nova, backup automático e correções de segurança. Os cofres e backups da 1.0.0
@@ -109,5 +216,6 @@ Primeira versão.
 - Backup cifrado em arquivo e restauração no primeiro acesso.
 - Temas claro e escuro.
 
+[1.2.0]: https://github.com/DanielFreitasDev/sigilo/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/DanielFreitasDev/sigilo/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/DanielFreitasDev/sigilo/releases/tag/v1.0.0
