@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import io.github.danielfreitasdev.sigilo.core.model.EntryDetails
+import io.github.danielfreitasdev.sigilo.ui.components.REVEAL_MILLIS
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
@@ -201,5 +202,18 @@ class PasswordChangeFlowUiTest : ScreenTestBase() {
         val stored = entries().single().password
         assertEquals("Outra#2\uFFFD", stored)
         awaitUntil(what = "a senha gravada ir para a área de transferência") { clipboardText() == stored }
+    }
+
+    @Test
+    fun `a senha atual revelada na troca volta a se ocultar sozinha`() {
+        openVaultWith(EntryDetails("GLPI") to "Primeira#1")
+        openChangePassword()
+        rule.onAllNodesWithContentDescription("Mostrar")[0].performClick()
+        waitFor("Primeira#1")
+
+        rule.mainClock.advanceTimeBy(REVEAL_MILLIS + 1_000)
+
+        waitUntilGone("Primeira#1")
+        rule.onNodeWithContentDescription("Senha oculta").assertExists()
     }
 }

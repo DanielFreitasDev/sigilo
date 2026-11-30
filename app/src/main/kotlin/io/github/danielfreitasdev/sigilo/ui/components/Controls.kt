@@ -109,7 +109,8 @@ fun SecretField(
     imeAction: ImeAction = ImeAction.Done,
     onImeAction: (() -> Unit)? = null
 ) {
-    var visible by remember { mutableStateOf(false) }
+    // Como toda senha revelada no app, a digitada volta a se ocultar sozinha (veja [rememberReveal]).
+    var visible by rememberReveal()
     // Campo de senha não tem "desfazer". O campo do Compose guarda cada edição para o Ctrl+Z de um
     // teclado físico, e apagar o texto é só mais uma edição: sem isto, a senha que o app acabou de
     // limpar voltava ao campo com um atalho de teclado.

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import io.github.danielfreitasdev.sigilo.core.model.EntryDetails
+import io.github.danielfreitasdev.sigilo.ui.components.REVEAL_MILLIS
 import kotlin.test.assertEquals
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -261,5 +262,25 @@ class EntryManagementUiTest : ScreenTestBase() {
             check(System.currentTimeMillis() < deadline) { "a gravação não terminou" }
             Thread.sleep(20)
         }
+    }
+
+    // --- revelar ---
+
+    @Test
+    fun `no detalhe a senha atual e a do historico reveladas voltam a se ocultar sozinhas`() {
+        openVaultWith(EntryDetails("GLPI") to "Primeira#1")
+        runBlocking { container.vault.changePassword(entries().single().id, "Segunda#2") }
+        openDetailOf("GLPI")
+        waitFor("Histórico (1 senha anterior)")
+        // O primeiro "Mostrar" é o da senha atual; revelada, o que sobra é o do registro do histórico.
+        rule.onAllNodesWithContentDescription("Mostrar")[0].performClick()
+        waitFor("Segunda#2")
+        rule.onAllNodesWithContentDescription("Mostrar")[0].performScrollTo().performClick()
+        waitFor("Primeira#1")
+
+        rule.mainClock.advanceTimeBy(REVEAL_MILLIS + 1_000)
+
+        waitUntilGone("Segunda#2")
+        waitUntilGone("Primeira#1")
     }
 }

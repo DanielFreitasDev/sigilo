@@ -91,4 +91,20 @@ class SecretFieldTest {
         val field = rule.onNodeWithText("Senha mestra").fetchSemanticsNode().config
         assertEquals(true, field.getOrNull(SemanticsProperties.IsSensitiveData))
     }
+
+    @Test
+    fun `a senha digitada e revelada volta a ser bolinhas sozinha depois de trinta segundos`() {
+        val state = TextFieldState()
+        rule.setContent { SigiloTheme { SecretField(state, "Senha mestra") } }
+        rule.onNodeWithText("Senha mestra").performTextInput(secret)
+        rule.onNodeWithContentDescription("Mostrar").performClick()
+        rule.waitForIdle()
+        assertTrue(secret in everythingExposed())
+
+        rule.mainClock.advanceTimeBy(REVEAL_MILLIS + 1_000)
+        rule.waitForIdle()
+
+        assertFalse(secret in everythingExposed())
+        assertEquals(secret, state.text.toString())
+    }
 }

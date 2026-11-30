@@ -61,11 +61,11 @@ private const val MASK = "••••••••••••"
 private const val CIPHER_GLYPHS = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789#@%&*+=?"
 private const val DECIPHER_MILLIS = 420
 
-/** Quanto tempo uma senha guardada fica à mostra depois de revelada, antes de se ocultar sozinha. */
+/** Quanto tempo uma senha fica à mostra depois de revelada, antes de se ocultar sozinha. */
 const val REVEAL_MILLIS = 30_000L
 
 /**
- * O estado "revelada" de uma senha guardada no cofre. Começa oculta e, depois de revelada, volta a
+ * O estado "revelada" de uma senha, guardada no cofre ou sendo digitada. Começa oculta e, depois de revelada, volta a
  * se ocultar sozinha em [REVEAL_MILLIS]: uma senha esquecida à mostra, com o celular na mesa, não
  * fica na tela até o bloqueio automático chegar.
  */
