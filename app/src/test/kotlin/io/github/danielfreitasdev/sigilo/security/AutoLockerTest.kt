@@ -124,6 +124,36 @@ class AutoLockerTest {
     }
 
     @Test
+    fun `sair de novo antes de o prazo ser lido mantem o conteudo coberto`() = scope.runTest {
+        openVault()
+        settings.setAutoLockSeconds(60)
+        // Sai, volta antes de o prazo ser lido e sai de novo: a leitura da primeira volta termina com
+        // o app já fora da frente, e não pode descobrir o conteúdo.
+        locker.onAppBackgrounded()
+        clock.elapsed += 5_000
+        locker.onAppForegrounded()
+        locker.onAppBackgrounded()
+        runCurrent()
+
+        assertTrue(locker.concealed.value, "descobriu o conteúdo com o app fora da frente")
+        assertIs<VaultState.Unlocked>(vault.state.value)
+
+        // Na volta seguinte, depois do prazo, o conteúdo só é descoberto com o cofre já trancado.
+        val seen = mutableListOf<Pair<Boolean, Boolean>>()
+        val watcher = backgroundScope.launch(dispatcher) {
+            locker.concealed.collect { seen += it to (vault.state.value is VaultState.Unlocked) }
+        }
+        runCurrent()
+        clock.elapsed += 61_000
+        locker.onAppForegrounded()
+        runCurrent()
+        watcher.cancel()
+
+        assertEquals(VaultState.Locked, vault.state.value)
+        assertTrue(seen.none { (concealed, open) -> !concealed && open }, "descoberto com o cofre aberto: $seen")
+    }
+
+    @Test
     fun `sem ter ido ao segundo plano a volta nao cobre nada`() = scope.runTest {
         openVault()
 

@@ -89,7 +89,9 @@ class AutoLocker(
             // a leitura terminar.
             scope.launch {
                 if (since.expired(settings.current().autoLockSeconds * 1000L)) vault.lock()
-                _concealed.value = false
+                // O app pode ter saído da frente de novo enquanto as preferências eram lidas: nesse
+                // caso o conteúdo continua coberto, e quem decide é a próxima volta.
+                if (backgroundedAt == null) _concealed.value = false
             }
         }
     }
