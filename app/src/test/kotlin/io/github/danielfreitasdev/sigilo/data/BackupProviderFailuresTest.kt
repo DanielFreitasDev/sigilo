@@ -123,6 +123,15 @@ class BackupProviderFailuresTest {
         }
     }
 
+    /** Espera o destino ser aberto para gravação de novo, depois das [writesBefore] vezes anteriores. */
+    private fun awaitUntilWritten(writesBefore: Int) {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (fake.modes.size <= writesBefore) {
+            check(System.currentTimeMillis() < deadline) { "o destino não foi regravado" }
+            Thread.sleep(20)
+        }
+    }
+
     private fun enabled(docs: BackupDocuments = fake): BackupManager = manager(docs).also {
         it.enableAutoBackup(destination)
         assertEquals(AppNotice.AUTO_BACKUP_ENABLED, awaitNotice())
@@ -316,6 +325,39 @@ class BackupProviderFailuresTest {
 
         assertEquals(AppNotice.AUTO_BACKUP_FAILED, awaitNotice())
         assertTrue(backup.awaitStatus { it.autoFailed }.autoFailed)
+    }
+
+    @Test
+    fun `destino que perdeu a permissao vira falha quando o app abre de novo`() {
+        // O Android revoga a permissão sobre um documento apagado pelo gerenciador de arquivos: dali
+        // em diante abrir para ler ou para gravar dá SecurityException. Não é passageiro, e o app não
+        // pode continuar dizendo "em dia".
+        createVault()
+        enabled()
+        fake.revoked += destination
+
+        val reopened = manager(fake)
+
+        assertEquals(AppNotice.AUTO_BACKUP_FAILED, awaitNotice())
+        assertTrue(reopened.awaitStatus { it.autoFailed }.hasVault)
+    }
+
+    @Test
+    fun `destino que so recusa a leitura e regravado sem aviso de falha`() {
+        // Provedor que deixa gravar e não deixa ler: a recusa de leitura leva à regravação, que dá
+        // certo. Não é falha, e o dono não é avisado à toa.
+        createVault()
+        enabled()
+        val writeOnly = object : BackupDocuments by fake {
+            override fun openInput(uri: Uri): InputStream? = throw SecurityException("leitura recusada")
+        }
+        val writesBefore = fake.modes.size
+
+        val reopened = manager(writeOnly)
+
+        awaitUntilWritten(writesBefore)
+        assertFalse(reopened.awaitStatus { it.hasVault && !it.pendingChanges }.autoFailed)
+        assertNull(notices.value)
     }
 
     @Test

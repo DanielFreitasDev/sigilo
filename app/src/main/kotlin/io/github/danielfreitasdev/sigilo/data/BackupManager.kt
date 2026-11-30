@@ -285,10 +285,11 @@ class BackupManager(
                 // O destino já recebeu este cofre. Na abertura do app e em "Tentar de novo" ele é
                 // relido assim mesmo, porque pode ter sido apagado ou trocado por fora. Relê em vez
                 // de só olhar o tamanho: o arquivo tem poucos kilobytes, e tamanho igual não prova o
-                // conteúdo. Só regrava quando a releitura mostra que o arquivo sumiu ou mudou. Sem
-                // conseguir reler (sem rede, provedor lento ou que não deixa ler), nada muda:
-                // regravar às cegas poria em risco um backup que pode estar bom, e avisar falha a
-                // cada abertura sem rede ensinaria o dono a ignorar o aviso.
+                // conteúdo. Só regrava quando a releitura mostra que o arquivo sumiu, mudou ou ficou
+                // fora do alcance do app (permissão perdida). Sem conseguir reler por um motivo
+                // passageiro (sem rede, provedor lento), nada muda: regravar às cegas poria em risco
+                // um backup que pode estar bom, e avisar falha a cada abertura sem rede ensinaria o
+                // dono a ignorar o aviso.
                 if (!check) return
                 if (withProvider(destination) { reread(destination, bytes) } != Reread.DIFFERENT) return
             }
@@ -406,10 +407,10 @@ class BackupManager(
         /** O destino tem exatamente o cofre atual. */
         SAME,
 
-        /** O documento não existe mais, ou o conteúdo é outro. */
+        /** O documento não existe mais, o conteúdo é outro ou o app perdeu o acesso a ele. */
         DIFFERENT,
 
-        /** Não deu para ler agora: não se sabe o que há lá. */
+        /** Não deu para ler agora, por um motivo que pode passar: não se sabe o que há lá. */
         UNKNOWN
     }
 
@@ -417,6 +418,15 @@ class BackupManager(
         val input = try {
             documents.openInput(destination)
         } catch (_: FileNotFoundException) {
+            return Reread.DIFFERENT
+        } catch (_: SecurityException) {
+            // Permissão perdida não passa sozinha, ao contrário da falta de rede. O Android a revoga,
+            // por exemplo, quando o documento é apagado pelo gerenciador de arquivos. O backup segue
+            // para a gravação, que ou o refaz ou falha e avisa: calar aqui deixaria a tela dizendo
+            // "em dia" com o destino fora do alcance.
+            return Reread.DIFFERENT
+        } catch (_: IllegalArgumentException) {
+            // O provedor não reconhece mais o endereço do documento: também não passa sozinho.
             return Reread.DIFFERENT
         } catch (e: CancellationException) {
             throw e
