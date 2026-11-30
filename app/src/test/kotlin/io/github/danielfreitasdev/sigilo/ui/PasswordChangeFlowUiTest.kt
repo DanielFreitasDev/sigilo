@@ -11,10 +11,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import io.github.danielfreitasdev.sigilo.core.model.EntryDetails
+import io.github.danielfreitasdev.sigilo.testing.runOnMainLooper
 import io.github.danielfreitasdev.sigilo.ui.components.REVEAL_MILLIS
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 /**
@@ -43,7 +43,7 @@ class PasswordChangeFlowUiTest : ScreenTestBase() {
     /** Um item "GLPI" com a senha "Segunda#2" e "Primeira#1" já no histórico. */
     private fun vaultWithHistory() {
         openVaultWith(EntryDetails("GLPI") to "Primeira#1")
-        runBlocking { container.vault.changePassword(entries().single().id, "Segunda#2") }
+        runOnMainLooper { container.vault.changePassword(entries().single().id, "Segunda#2") }
     }
 
     // --- a senha atual à mão na troca ---

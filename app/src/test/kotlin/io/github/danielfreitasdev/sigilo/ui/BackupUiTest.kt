@@ -16,6 +16,7 @@ import io.github.danielfreitasdev.sigilo.core.vault.RestoreResult
 import io.github.danielfreitasdev.sigilo.core.vault.VaultRepository
 import io.github.danielfreitasdev.sigilo.core.vault.VaultState
 import io.github.danielfreitasdev.sigilo.core.vault.VaultStorage
+import io.github.danielfreitasdev.sigilo.testing.runOnMainLooper
 import java.io.ByteArrayInputStream
 import java.security.SecureRandom
 import java.time.Instant
@@ -27,7 +28,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 
@@ -98,7 +98,7 @@ class BackupUiTest : ScreenTestBase() {
         awaitStatus("o backup ser conferido") { it.lastBackupAt != null && !it.pendingChanges }
         awaitReminderGone()
 
-        runBlocking { container.vault.addEntry(EntryDetails("Novo"), "Outra#Senha-3") }
+        runOnMainLooper { container.vault.addEntry(EntryDetails("Novo"), "Outra#Senha-3") }
 
         waitFor(stale, substring = true)
         waitFor("O último é de ${today()}.", substring = true)
@@ -121,9 +121,9 @@ class BackupUiTest : ScreenTestBase() {
         container.backup.enableAutoBackup(destination)
         awaitStatus("o automático ligar") { it.autoDestination != null && !it.pendingChanges }
 
-        runBlocking { container.vault.addEntry(EntryDetails("Novo"), "Outra#Senha-3") }
+        runOnMainLooper { container.vault.addEntry(EntryDetails("Novo"), "Outra#Senha-3") }
         awaitUntil(what = "o destino receber o cofre novo") {
-            documents.contents[destination].contentEquals(runBlocking { container.vault.storedFile() })
+            documents.contents[destination].contentEquals(runOnMainLooper { container.vault.storedFile() })
         }
 
         awaitStatus("o backup ficar em dia") { !it.pendingChanges }
@@ -138,7 +138,7 @@ class BackupUiTest : ScreenTestBase() {
         awaitReminderGone()
 
         documents.failsWrites = true
-        runBlocking { container.vault.addEntry(EntryDetails("Novo"), "Outra#Senha-3") }
+        runOnMainLooper { container.vault.addEntry(EntryDetails("Novo"), "Outra#Senha-3") }
 
         waitFor(failing, substring = true)
         assertTrue(status().autoFailed)
@@ -150,7 +150,7 @@ class BackupUiTest : ScreenTestBase() {
         container.backup.enableAutoBackup(destination)
         awaitStatus("o automático ligar") { it.autoDestination != null && !it.pendingChanges }
         documents.failsWrites = true
-        runBlocking { container.vault.addEntry(EntryDetails("Novo"), "Outra#Senha-3") }
+        runOnMainLooper { container.vault.addEntry(EntryDetails("Novo"), "Outra#Senha-3") }
         waitFor(failing, substring = true)
 
         documents.failsWrites = false
@@ -236,7 +236,7 @@ class BackupUiTest : ScreenTestBase() {
 
         waitFor("Em dia · backup-automatico.sgl")
         assertEquals(setOf(destination), documents.persisted)
-        assertEquals(documents.contents[destination]?.toList(), runBlocking { container.vault.storedFile() }?.toList())
+        assertEquals(documents.contents[destination]?.toList(), runOnMainLooper { container.vault.storedFile() }?.toList())
     }
 
     @Test
@@ -312,8 +312,8 @@ class BackupUiTest : ScreenTestBase() {
             dispatcher = Dispatchers.IO,
             kdfParams = fastKdf
         )
-        runBlocking { other.initialize() }
-        val result = runBlocking { other.restore(checkNotNull(documents.contents[copyDestination]), master.toCharArray()) }
+        runOnMainLooper { other.initialize() }
+        val result = runOnMainLooper { other.restore(checkNotNull(documents.contents[copyDestination]), master.toCharArray()) }
         assertIs<RestoreResult.Success>(result)
         val restored = assertIs<VaultState.Unlocked>(other.state.value).entries
         assertEquals(listOf("GLPI"), restored.map { it.title })
@@ -332,11 +332,11 @@ class BackupUiTest : ScreenTestBase() {
             dispatcher = Dispatchers.IO,
             kdfParams = fastKdf
         )
-        runBlocking { other.initialize() }
+        runOnMainLooper { other.initialize() }
 
         assertEquals(
             RestoreResult.WrongPassword,
-            runBlocking { other.restore(checkNotNull(documents.contents[copyDestination]), "outra senha qualquer 99".toCharArray()) }
+            runOnMainLooper { other.restore(checkNotNull(documents.contents[copyDestination]), "outra senha qualquer 99".toCharArray()) }
         )
     }
 
@@ -382,7 +382,7 @@ class BackupUiTest : ScreenTestBase() {
         assertEquals("Banco", entry.title)
         assertEquals("maria", entry.username)
         assertEquals("Senha-do-banco#1", entry.password)
-        assertEquals("Daniel", runBlocking { container.settings.current().username })
+        assertEquals("Daniel", runOnMainLooper { container.settings.current().username })
     }
 
     @Test
@@ -418,7 +418,7 @@ class BackupUiTest : ScreenTestBase() {
     @Test
     fun `com cofre trancado o arquivo entregue e ignorado e sai o aviso de que o app precisa estar vazio`() {
         openVaultWith(EntryDetails("GLPI") to "Primeira#1")
-        runBlocking { container.vault.lock() }
+        runOnMainLooper { container.vault.lock() }
         launch()
         waitFor("Desbloquear")
 

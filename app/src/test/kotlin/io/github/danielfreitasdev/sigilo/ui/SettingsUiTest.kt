@@ -12,13 +12,13 @@ import androidx.compose.ui.test.performTextInput
 import io.github.danielfreitasdev.sigilo.core.vault.VaultState
 import io.github.danielfreitasdev.sigilo.data.ThemeMode
 import io.github.danielfreitasdev.sigilo.security.BiometricAvailability
+import io.github.danielfreitasdev.sigilo.testing.runOnMainLooper
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 /**
@@ -34,7 +34,7 @@ class SettingsUiTest : ScreenTestBase() {
         waitFor("Aparência")
     }
 
-    private fun savedTheme(): ThemeMode = runBlocking { container.settings.current().themeMode }
+    private fun savedTheme(): ThemeMode = runOnMainLooper { container.settings.current().themeMode }
 
     @Test
     fun `o tema comeca em sistema`() {
@@ -74,7 +74,7 @@ class SettingsUiTest : ScreenTestBase() {
 
     // As conferências abaixo esperam com `awaitUntil`: a confirmação da senha roda no ViewModel, que
     // depende do relógio simulado do Android, e o `waitUntil` da regra de teste não o adianta.
-    private val settings get() = runBlocking { container.settings.current() }
+    private val settings get() = runOnMainLooper { container.settings.current() }
 
     private fun confirmWith(password: String) {
         waitFor("Confirme a senha mestra")
@@ -97,7 +97,7 @@ class SettingsUiTest : ScreenTestBase() {
         // Visto no emulador: com a fonte do sistema em 200%, o teclado cobria "Confirmar" e
         // "Cancelar". Aqui o teclado é simulado entregando à janela do diálogo o recuo que o Android
         // entrega quando ele sobe.
-        runBlocking { container.settings.setBlockScreenshots(true) }
+        runOnMainLooper { container.settings.setBlockScreenshots(true) }
         openVaultWith()
         launch(fontScale = 2f)
         waitFor("Seu cofre está vazio")
@@ -149,7 +149,7 @@ class SettingsUiTest : ScreenTestBase() {
 
         awaitUntil { settings.biometricEnabled }
         assertEquals(1, biometrics.prompts)
-        assertContentEquals(runBlocking { container.vault.copyOfVaultKey() }, biometrics.storedKey)
+        assertContentEquals(runOnMainLooper { container.vault.copyOfVaultKey() }, biometrics.storedKey)
         waitUntilGone("Confirme a senha mestra")
     }
 
@@ -214,7 +214,7 @@ class SettingsUiTest : ScreenTestBase() {
 
     @Test
     fun `liberar capturas de tela pede a senha mestra e so libera com a senha certa`() {
-        runBlocking { container.settings.setBlockScreenshots(true) }
+        runOnMainLooper { container.settings.setBlockScreenshots(true) }
         openSettings()
 
         rule.onNodeWithText("Bloquear capturas de tela").performScrollTo().performClick()
@@ -232,7 +232,7 @@ class SettingsUiTest : ScreenTestBase() {
 
     @Test
     fun `voltar a bloquear as capturas de tela nao pede senha`() {
-        runBlocking { container.settings.setBlockScreenshots(false) }
+        runOnMainLooper { container.settings.setBlockScreenshots(false) }
         openSettings()
 
         rule.onNodeWithText("Bloquear capturas de tela").performScrollTo().performClick()

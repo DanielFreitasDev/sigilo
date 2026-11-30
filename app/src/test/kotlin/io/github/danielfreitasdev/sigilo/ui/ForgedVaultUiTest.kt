@@ -3,10 +3,10 @@ package io.github.danielfreitasdev.sigilo.ui
 import io.github.danielfreitasdev.sigilo.core.crypto.BouncyCastleArgon2id
 import io.github.danielfreitasdev.sigilo.core.crypto.VaultFile
 import io.github.danielfreitasdev.sigilo.core.vault.RestoreResult
+import io.github.danielfreitasdev.sigilo.testing.runOnMainLooper
 import java.security.SecureRandom
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 /**
@@ -33,7 +33,7 @@ class ForgedVaultUiTest : ScreenTestBase() {
         val vencidos = fixedKeys.take(3).mapIndexed { i, id -> entry(id, "Vencido $i", since = now - 100L * 86_400_000, rotationDays = 30) }
         val emDia = fixedKeys.drop(3).mapIndexed { i, id -> entry(id, "Em dia $i", since = now, rotationDays = 0) }
         val backup = forgedBackup("""{"schemaVersion":1,"entries":[${(vencidos + emDia).joinToString(",")}]}""")
-        runBlocking {
+        runOnMainLooper {
             container.settings.setUsername("Daniel")
             assertEquals(RestoreResult.Success(entryCount = 6), container.vault.restore(backup, master.toCharArray()))
         }
@@ -50,7 +50,7 @@ class ForgedVaultUiTest : ScreenTestBase() {
     fun `com um so grupo na lista o item de identificador respiro tambem aparece`() {
         val backup =
             forgedBackup("""{"schemaVersion":1,"entries":[${entry("respiro", "Banco", since = clock.millis(), rotationDays = 0)}]}""")
-        runBlocking {
+        runOnMainLooper {
             container.settings.setUsername("Daniel")
             assertEquals(RestoreResult.Success(entryCount = 1), container.vault.restore(backup, master.toCharArray()))
         }

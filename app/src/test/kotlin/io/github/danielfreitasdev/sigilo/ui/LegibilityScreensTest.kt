@@ -15,8 +15,8 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.danielfreitasdev.sigilo.AppNotice
 import io.github.danielfreitasdev.sigilo.core.model.EntryDetails
 import io.github.danielfreitasdev.sigilo.data.ThemeMode
+import io.github.danielfreitasdev.sigilo.testing.runOnMainLooper
 import java.io.ByteArrayInputStream
-import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 
@@ -45,7 +45,7 @@ abstract class LegibilityScreens(theme: ThemeMode) : LegibilityTestBase(theme) {
             ) to
                 "Primeira#1"
         )
-        runBlocking { container.vault.changePassword(entries().single().id, "Segunda#2") }
+        runOnMainLooper { container.vault.changePassword(entries().single().id, "Segunda#2") }
         launchThemed()
         waitFor("GLPI do trabalho")
         rule.onNodeWithText("GLPI do trabalho").performClick()
@@ -94,7 +94,7 @@ abstract class LegibilityScreens(theme: ThemeMode) : LegibilityTestBase(theme) {
     @Test
     fun `tela de desbloqueio e legivel`() {
         openVaultWith()
-        runBlocking { container.vault.lock() }
+        runOnMainLooper { container.vault.lock() }
         launchThemed()
         waitFor("Desbloquear")
 
@@ -104,7 +104,7 @@ abstract class LegibilityScreens(theme: ThemeMode) : LegibilityTestBase(theme) {
     @Test
     fun `tela de desbloqueio com erro e legivel`() {
         openVaultWith()
-        runBlocking { container.vault.lock() }
+        runOnMainLooper { container.vault.lock() }
         launchThemed()
         waitFor("Desbloquear")
         rule.onNodeWithText("Senha mestra").performTextInput("senha errada")
@@ -137,7 +137,7 @@ abstract class LegibilityScreens(theme: ThemeMode) : LegibilityTestBase(theme) {
     fun `cofre com o aviso de backup falhando e legivel`() {
         openItems()
         documents.failsWrites = true
-        runBlocking {
+        runOnMainLooper {
             container.settings.enableAutoBackup("content://provedor.teste/document/auto.sgl", "auto.sgl", "abc", 1L)
             container.settings.recordAutoBackupFailure()
         }
@@ -250,7 +250,7 @@ abstract class LegibilityScreens(theme: ThemeMode) : LegibilityTestBase(theme) {
 
     @Test
     fun `dialogo de confirmar a senha mestra e legivel`() {
-        runBlocking { container.settings.setBlockScreenshots(true) }
+        runOnMainLooper { container.settings.setBlockScreenshots(true) }
         openVaultWith()
         launchThemed()
         waitFor("Seu cofre está vazio")
@@ -284,7 +284,7 @@ abstract class LegibilityScreens(theme: ThemeMode) : LegibilityTestBase(theme) {
     @Test
     fun `convite de biometria e legivel`() {
         openVaultWith()
-        runBlocking { container.settings.setBiometricOfferPending(true) }
+        runOnMainLooper { container.settings.setBiometricOfferPending(true) }
         launchThemed()
         waitFor("Abrir com a digital?")
 

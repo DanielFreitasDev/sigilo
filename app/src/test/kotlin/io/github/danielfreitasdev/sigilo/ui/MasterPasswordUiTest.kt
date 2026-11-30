@@ -13,12 +13,12 @@ import androidx.compose.ui.test.performTextReplacement
 import io.github.danielfreitasdev.sigilo.core.model.EntryDetails
 import io.github.danielfreitasdev.sigilo.core.vault.UnlockResult
 import io.github.danielfreitasdev.sigilo.security.BiometricAvailability
+import io.github.danielfreitasdev.sigilo.testing.runOnMainLooper
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 /** Troca da senha mestra pela tela dos Ajustes, com o cofre e a criptografia de verdade. */
@@ -46,7 +46,7 @@ class MasterPasswordUiTest : ScreenTestBase() {
         rule.waitUntil(15_000) { anyTextMatches(Regex("para quebrar$")) }
     }
 
-    private fun unlockWith(password: String): UnlockResult = runBlocking {
+    private fun unlockWith(password: String): UnlockResult = runOnMainLooper {
         container.vault.lock()
         container.vault.unlock(password.toCharArray())
     }
@@ -151,7 +151,7 @@ class MasterPasswordUiTest : ScreenTestBase() {
     fun `com biometria ativa a troca pede a digital de novo e guarda a chave nova`() {
         biometrics.availability = BiometricAvailability.AVAILABLE
         openVaultWith()
-        val oldKey = runBlocking {
+        val oldKey = runOnMainLooper {
             val key = checkNotNull(container.vault.copyOfVaultKey())
             biometrics.enroll(android.app.Activity(), key)
             key
@@ -165,17 +165,17 @@ class MasterPasswordUiTest : ScreenTestBase() {
         waitFor("Senha mestra trocada.")
         assertEquals(2, biometrics.prompts)
         val stored = assertNotNull(biometrics.storedKey)
-        val currentKey = checkNotNull(runBlocking { container.vault.copyOfVaultKey() })
+        val currentKey = checkNotNull(runOnMainLooper { container.vault.copyOfVaultKey() })
         assertContentEquals(currentKey, stored)
         assertTrue(!oldKey.contentEquals(stored), "a chave do cofre devia ter mudado")
-        assertTrue(runBlocking { container.settings.current().biometricEnabled })
+        assertTrue(runOnMainLooper { container.settings.current().biometricEnabled })
     }
 
     @Test
     fun `se a digital for recusada na troca a biometria fica desligada e o aviso diz isso`() {
         biometrics.availability = BiometricAvailability.AVAILABLE
         openVaultWith()
-        runBlocking { biometrics.enroll(android.app.Activity(), checkNotNull(container.vault.copyOfVaultKey())) }
+        runOnMainLooper { biometrics.enroll(android.app.Activity(), checkNotNull(container.vault.copyOfVaultKey())) }
         openMasterPasswordScreen()
         fill(current = master, new = newMaster)
         biometrics.fingerAccepted = false
@@ -183,7 +183,7 @@ class MasterPasswordUiTest : ScreenTestBase() {
         rule.onNode(saveButton).performClick()
 
         waitFor("Senha mestra trocada. Reative a biometria nos Ajustes.")
-        assertTrue(!runBlocking { container.settings.current().biometricEnabled })
+        assertTrue(!runOnMainLooper { container.settings.current().biometricEnabled })
         assertIs<UnlockResult.Success>(unlockWith(newMaster))
     }
 

@@ -20,6 +20,7 @@ import io.github.danielfreitasdev.sigilo.core.vault.VaultRepository
 import io.github.danielfreitasdev.sigilo.core.vault.VaultState
 import io.github.danielfreitasdev.sigilo.core.vault.VaultStorage
 import io.github.danielfreitasdev.sigilo.security.BiometricAvailability
+import io.github.danielfreitasdev.sigilo.testing.runOnMainLooper
 import java.io.ByteArrayInputStream
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -28,7 +29,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
@@ -91,7 +91,7 @@ class BackupTransferUiTest : ScreenTestBase() {
         val entry = entries().single()
         assertEquals("Banco", entry.title)
         assertEquals("Senha-do-banco#1", entry.password)
-        assertEquals("Daniel", runBlocking { container.settings.current().username })
+        assertEquals("Daniel", runOnMainLooper { container.settings.current().username })
     }
 
     @Test
@@ -137,10 +137,10 @@ class BackupTransferUiTest : ScreenTestBase() {
 
         waitFor("Abrir com a digital?")
         rule.onNodeWithText("Ativar biometria").performClick()
-        rule.waitUntil(15_000) { runBlocking { container.settings.current().biometricEnabled } }
+        rule.waitUntil(15_000) { runOnMainLooper { container.settings.current().biometricEnabled } }
         assertNotNull(biometrics.storedKey)
         // A digital guarda a chave do cofre RESTAURADO: trancar e abrir com ela mostra o item do backup.
-        runBlocking { container.vault.lock() }
+        runOnMainLooper { container.vault.lock() }
         waitFor("Banco")
         assertIs<VaultState.Unlocked>(container.vault.state.value)
     }
@@ -217,7 +217,7 @@ class BackupTransferUiTest : ScreenTestBase() {
         assertEquals("${context.packageName}.backup", uri.authority)
         // O que vai embora é o arquivo cifrado do cofre, byte a byte; a senha mestra não viaja.
         val shared = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-        assertContentEquals(runBlocking { container.vault.storedFile() }, shared)
+        assertContentEquals(runOnMainLooper { container.vault.storedFile() }, shared)
     }
 
     @Test
@@ -236,8 +236,8 @@ class BackupTransferUiTest : ScreenTestBase() {
             dispatcher = Dispatchers.IO,
             kdfParams = fastKdf
         )
-        runBlocking { other.initialize() }
-        val result = runBlocking { other.restore(bytes, master.toCharArray()) }
+        runOnMainLooper { other.initialize() }
+        val result = runOnMainLooper { other.restore(bytes, master.toCharArray()) }
 
         assertIs<RestoreResult.Success>(result)
         assertEquals(listOf("GLPI"), assertIs<VaultState.Unlocked>(other.state.value).entries.map { it.title })

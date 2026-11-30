@@ -15,6 +15,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import io.github.danielfreitasdev.sigilo.core.model.EntryDetails
 import io.github.danielfreitasdev.sigilo.core.vault.VaultState
+import io.github.danielfreitasdev.sigilo.testing.runOnMainLooper
 import io.github.danielfreitasdev.sigilo.ui.components.SecretField
 import io.github.danielfreitasdev.sigilo.ui.components.secretChars
 import io.github.danielfreitasdev.sigilo.ui.components.wipe
@@ -29,7 +30,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 /**
@@ -45,7 +45,7 @@ import org.junit.Test
 class SecretFieldUndoTest : ScreenTestBase() {
     private fun TextFieldState.hasNothingToUndo() = !undoState.canUndo && !undoState.canRedo
 
-    private fun lock() = runBlocking { container.vault.lock() }
+    private fun lock() = runOnMainLooper { container.vault.lock() }
 
     @Test
     fun `o campo de texto do Compose sozinho deixa desfazer a limpeza`() {

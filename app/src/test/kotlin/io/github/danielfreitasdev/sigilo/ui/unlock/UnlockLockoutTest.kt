@@ -20,6 +20,7 @@ import io.github.danielfreitasdev.sigilo.security.AutoLocker
 import io.github.danielfreitasdev.sigilo.testing.FakeBiometrics
 import io.github.danielfreitasdev.sigilo.testing.FakeMonotonicClock
 import io.github.danielfreitasdev.sigilo.testing.GatedArgon2id
+import io.github.danielfreitasdev.sigilo.testing.runOnMainLooper
 import io.github.danielfreitasdev.sigilo.ui.settings.MasterPasswordViewModel
 import java.nio.file.Files
 import kotlin.test.assertEquals
@@ -92,12 +93,12 @@ class UnlockLockoutTest {
 
     private fun settle() = repeat(20) { pump() }
 
-    private fun attempts() = runBlocking { settings.current().failedUnlockAttempts }
+    private fun attempts() = runOnMainLooper { settings.current().failedUnlockAttempts }
 
-    private fun remainingBlock() = runBlocking { settings.current().blockRemainingMillis(clock.elapsed, clock.boot) }
+    private fun remainingBlock() = runOnMainLooper { settings.current().blockRemainingMillis(clock.elapsed, clock.boot) }
 
     /** Cofre trancado depois de cinco erros seguidos: a espera de 30 segundos acabou de começar. */
-    private fun lockedVaultWithPendingBlock() = runBlocking {
+    private fun lockedVaultWithPendingBlock() = runOnMainLooper {
         vault.create(master.toCharArray())
         vault.lock()
         repeat(5) { assertTrue(settings.recordUnlockAttempt(clock.elapsed, clock.boot)) }
@@ -144,7 +145,7 @@ class UnlockLockoutTest {
 
     @Test
     fun `pedido de trancar enquanto a tentativa e contada deixa o cofre trancado`() {
-        runBlocking {
+        runOnMainLooper {
             vault.create(master.toCharArray())
             vault.lock()
         }
@@ -156,7 +157,7 @@ class UnlockLockoutTest {
         viewModel.unlockWithPassword()
         pumpUntil("a tentativa ser gravada") { store.holding }
         // A tela apaga com a tentativa já contada e a senha ainda por conferir.
-        runBlocking { vault.lock() }
+        runOnMainLooper { vault.lock() }
         store.release()
         pumpUntil("a tentativa terminar") { !viewModel.busy }
         settle()
@@ -168,7 +169,7 @@ class UnlockLockoutTest {
 
     @Test
     fun `pedido de trancar com o pedido de digital aberto deixa o cofre trancado`() {
-        runBlocking {
+        runOnMainLooper {
             vault.create(master.toCharArray())
             biometrics.enroll(Activity(), checkNotNull(vault.copyOfVaultKey()))
             vault.lock()
@@ -180,7 +181,7 @@ class UnlockLockoutTest {
         viewModel.unlockWithBiometrics(Activity())
         pumpUntil("o pedido de digital abrir") { biometrics.promptOpened.isCompleted }
         // A tela apaga com o pedido de digital aberto; o dono toca no sensor depois.
-        runBlocking { vault.lock() }
+        runOnMainLooper { vault.lock() }
         touch.complete(Unit)
         settle()
         pumpUntil("o pedido terminar") { !viewModel.busy }
@@ -192,7 +193,7 @@ class UnlockLockoutTest {
 
     @Test
     fun `erro de leitura do cofre nao zera a contagem de tentativas`() {
-        runBlocking {
+        runOnMainLooper {
             vault.create(master.toCharArray())
             vault.lock()
             repeat(2) { assertTrue(settings.recordUnlockAttempt(clock.elapsed, clock.boot)) }
@@ -262,7 +263,7 @@ class UnlockLockoutTest {
 
     @Test
     fun `a tentativa e contada antes de a senha ser conferida e o toque duplo conta uma vez`() {
-        runBlocking {
+        runOnMainLooper {
             vault.create(master.toCharArray())
             vault.lock()
         }
@@ -286,7 +287,7 @@ class UnlockLockoutTest {
 
     @Test
     fun `tela apagando enquanto a senha certa e conferida deixa o cofre trancado sem erro nem contagem`() {
-        runBlocking {
+        runOnMainLooper {
             vault.create(master.toCharArray())
             vault.lock()
         }
@@ -299,6 +300,7 @@ class UnlockLockoutTest {
         val waiter = Thread { argon2.awaitHeld() }.apply { start() }
         pumpUntil("a derivação da chave começar") { !waiter.isAlive }
         // É o que o bloqueio automático faz quando a tela apaga: pede para trancar e espera a vez.
+        // Noutra thread, e por isso com runBlocking: é ela que fica parada esperando a vez de trancar.
         val locking = Thread { runBlocking { vault.lock() } }.apply { start() }
         Thread.sleep(100)
         argon2.release()
@@ -311,7 +313,7 @@ class UnlockLockoutTest {
 
     @Test
     fun `na troca de senha mestra cinco senhas atuais erradas trancam o cofre`() {
-        runBlocking { vault.create(master.toCharArray()) }
+        runOnMainLooper { vault.create(master.toCharArray()) }
         val viewModel = masterPasswordViewModel()
         val newPassword = "tamandua-violino-orvalho-77"
         viewModel.new.setTextAndPlaceCursorAtEnd(newPassword)
@@ -334,7 +336,7 @@ class UnlockLockoutTest {
 
     @Test
     fun `na troca de senha mestra com espera a cumprir a senha atual nao e conferida e o cofre tranca`() {
-        runBlocking {
+        runOnMainLooper {
             vault.create(master.toCharArray())
             repeat(5) { settings.recordUnlockAttempt(clock.elapsed, clock.boot) }
         }
@@ -355,6 +357,6 @@ class UnlockLockoutTest {
         assertEquals(5, attempts())
         // A senha mestra continua a de antes: a troca não aconteceu.
         clock.elapsed += 30_000
-        assertEquals(UnlockResult.Success(), runBlocking { vault.unlock(master.toCharArray()) })
+        assertEquals(UnlockResult.Success(), runOnMainLooper { vault.unlock(master.toCharArray()) })
     }
 }

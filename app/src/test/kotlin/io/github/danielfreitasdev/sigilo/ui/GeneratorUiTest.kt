@@ -12,6 +12,7 @@ import io.github.danielfreitasdev.sigilo.core.generator.Difficulty
 import io.github.danielfreitasdev.sigilo.core.generator.PasswordGenerator
 import io.github.danielfreitasdev.sigilo.core.generator.RandomPasswordSpec
 import io.github.danielfreitasdev.sigilo.core.model.EntryDetails
+import io.github.danielfreitasdev.sigilo.testing.runOnMainLooper
 import io.github.danielfreitasdev.sigilo.ui.generator.GeneratorController
 import io.github.danielfreitasdev.sigilo.ui.vault.ChangePasswordViewModel
 import java.time.Duration
@@ -21,7 +22,6 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 
@@ -138,7 +138,7 @@ class GeneratorUiTest : ScreenTestBase() {
         val sequence = knownSequence()
         // Atual = sequence[0]; histórico = sequence[1] e sequence[2]: justamente as que o gerador sortearia primeiro.
         openVaultWith(EntryDetails("GLPI") to sequence[2])
-        runBlocking {
+        runOnMainLooper {
             container.vault.changePassword(entries().single().id, sequence[1])
             container.vault.changePassword(entries().single().id, sequence[0])
         }

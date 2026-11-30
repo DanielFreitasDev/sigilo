@@ -25,13 +25,13 @@ import io.github.danielfreitasdev.sigilo.security.BiometricAvailability
 import io.github.danielfreitasdev.sigilo.testing.FakeBiometrics
 import io.github.danielfreitasdev.sigilo.testing.FakeMonotonicClock
 import io.github.danielfreitasdev.sigilo.testing.MutableClock
+import io.github.danielfreitasdev.sigilo.testing.runOnMainLooper
 import io.github.danielfreitasdev.sigilo.ui.theme.SigiloTheme
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -70,7 +70,7 @@ class SigiloAppTest {
             clock = clock
         )
         biometrics.settings = container.settings
-        runBlocking { container.vault.initialize() }
+        runOnMainLooper { container.vault.initialize() }
     }
 
     @After
@@ -109,7 +109,7 @@ class SigiloAppTest {
         waitFor("Seu cofre está vazio")
     }
 
-    private fun openVaultWith(vararg items: Pair<EntryDetails, String>) = runBlocking {
+    private fun openVaultWith(vararg items: Pair<EntryDetails, String>) = runOnMainLooper {
         container.settings.setUsername("Daniel")
         container.vault.create(master.toCharArray())
         for ((details, password) in items) container.vault.addEntry(details, password)
@@ -122,7 +122,7 @@ class SigiloAppTest {
         createVaultThroughTheUi()
 
         assertEquals(emptyList(), entries())
-        assertEquals("Daniel", runBlocking { container.settings.current().username })
+        assertEquals("Daniel", runOnMainLooper { container.settings.current().username })
         rule.onNodeWithText("Olá, Daniel").assertExists()
     }
 
@@ -178,7 +178,7 @@ class SigiloAppTest {
         // A regra antiga aceitava 10 caracteres. A regra nova vale para senhas novas, não para abrir.
         val oldRuleMaster = "Tr3s#Gatos"
         assertEquals(10, oldRuleMaster.length)
-        runBlocking {
+        runOnMainLooper {
             container.settings.setUsername("Daniel")
             container.vault.create(oldRuleMaster.toCharArray())
             container.vault.lock()
@@ -227,7 +227,7 @@ class SigiloAppTest {
     @Test
     fun `avisa quando a nova senha repete uma ja usada e recusa a que e igual a atual`() {
         openVaultWith(EntryDetails("GLPI") to "Primeira#1")
-        runBlocking { container.vault.changePassword(entries().single().id, "Segunda#2") }
+        runOnMainLooper { container.vault.changePassword(entries().single().id, "Segunda#2") }
         launch()
         waitFor("GLPI")
         rule.onNodeWithText("GLPI").performClick()
@@ -251,7 +251,7 @@ class SigiloAppTest {
     @Test
     fun `senha mestra errada mostra erro e a certa abre o cofre`() {
         openVaultWith(EntryDetails("GLPI") to "Primeira#1")
-        runBlocking { container.vault.lock() }
+        runOnMainLooper { container.vault.lock() }
         launch()
         waitFor("Desbloquear")
 
@@ -266,13 +266,13 @@ class SigiloAppTest {
 
         rule.onNodeWithText("GLPI").assertExists()
         // O contador é zerado logo depois de o cofre abrir; a tela troca antes disso terminar.
-        rule.waitUntil(15_000) { runBlocking { container.settings.current().failedUnlockAttempts } == 0 }
+        rule.waitUntil(15_000) { runOnMainLooper { container.settings.current().failedUnlockAttempts } == 0 }
     }
 
     @Test
     fun `o quinto erro seguido bloqueia novas tentativas por um tempo`() {
         openVaultWith()
-        runBlocking {
+        runOnMainLooper {
             container.vault.lock()
             repeat(4) { container.settings.recordUnlockAttempt(monotonic.elapsed, monotonic.boot) }
         }
@@ -295,11 +295,11 @@ class SigiloAppTest {
 
         waitFor("Abrir com a digital?")
         rule.onNodeWithText("Ativar biometria").performClick()
-        rule.waitUntil(15_000) { runBlocking { container.settings.current().biometricEnabled } }
+        rule.waitUntil(15_000) { runOnMainLooper { container.settings.current().biometricEnabled } }
         assertNotNull(biometrics.storedKey)
         waitUntilGone("Abrir com a digital?")
 
-        runBlocking { container.vault.lock() }
+        runOnMainLooper { container.vault.lock() }
         // A tela de desbloqueio chama o leitor sozinha; o dublê "reconhece o dedo".
         waitFor("Seu cofre está vazio")
         assertIs<VaultState.Unlocked>(container.vault.state.value)
@@ -310,7 +310,7 @@ class SigiloAppTest {
     fun `digital recusada mantem o cofre trancado e a senha mestra continua valendo`() {
         biometrics.availability = BiometricAvailability.AVAILABLE
         openVaultWith()
-        runBlocking {
+        runOnMainLooper {
             biometrics.enroll(android.app.Activity(), checkNotNull(container.vault.copyOfVaultKey()))
             container.vault.lock()
         }

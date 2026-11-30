@@ -11,9 +11,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import io.github.danielfreitasdev.sigilo.core.model.EntryDetails
+import io.github.danielfreitasdev.sigilo.testing.runOnMainLooper
 import io.github.danielfreitasdev.sigilo.ui.components.REVEAL_MILLIS
 import kotlin.test.assertEquals
-import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 /** Editar, apagar, validade personalizada e os toques duplos nos botões de salvar. */
@@ -30,7 +30,7 @@ class EntryManagementUiTest : ScreenTestBase() {
     @Test
     fun `editar um item muda nome usuario e validade sem mexer na senha nem no historico`() {
         openVaultWith(EntryDetails("GLPI", username = "maria", rotationDays = 60) to "Primeira#1")
-        runBlocking { container.vault.changePassword(entries().single().id, "Segunda#2") }
+        runOnMainLooper { container.vault.changePassword(entries().single().id, "Segunda#2") }
         val before = entries().single()
         openDetailOf("GLPI")
 
@@ -112,7 +112,7 @@ class EntryManagementUiTest : ScreenTestBase() {
     @Test
     fun `apagar um registro do historico pede confirmacao e mantem a senha atual`() {
         openVaultWith(EntryDetails("GLPI") to "Primeira#1")
-        runBlocking {
+        runOnMainLooper {
             container.vault.changePassword(entries().single().id, "Segunda#2")
             container.vault.changePassword(entries().single().id, "Terceira#3")
         }
@@ -133,7 +133,7 @@ class EntryManagementUiTest : ScreenTestBase() {
     @Test
     fun `cancelar a confirmacao nao apaga o registro do historico`() {
         openVaultWith(EntryDetails("GLPI") to "Primeira#1")
-        runBlocking { container.vault.changePassword(entries().single().id, "Segunda#2") }
+        runOnMainLooper { container.vault.changePassword(entries().single().id, "Segunda#2") }
         openDetailOf("GLPI")
 
         rule.onNodeWithContentDescription("Apagar do histórico").performScrollTo().performClick()
@@ -269,7 +269,7 @@ class EntryManagementUiTest : ScreenTestBase() {
     @Test
     fun `no detalhe a senha atual e a do historico reveladas voltam a se ocultar sozinhas`() {
         openVaultWith(EntryDetails("GLPI") to "Primeira#1")
-        runBlocking { container.vault.changePassword(entries().single().id, "Segunda#2") }
+        runOnMainLooper { container.vault.changePassword(entries().single().id, "Segunda#2") }
         openDetailOf("GLPI")
         waitFor("Histórico (1 senha anterior)")
         // O primeiro "Mostrar" é o da senha atual; revelada, o que sobra é o do registro do histórico.

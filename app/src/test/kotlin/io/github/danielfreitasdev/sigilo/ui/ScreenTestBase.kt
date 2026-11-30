@@ -23,11 +23,11 @@ import io.github.danielfreitasdev.sigilo.testing.FakeBiometrics
 import io.github.danielfreitasdev.sigilo.testing.FakeDocuments
 import io.github.danielfreitasdev.sigilo.testing.FakeMonotonicClock
 import io.github.danielfreitasdev.sigilo.testing.MutableClock
+import io.github.danielfreitasdev.sigilo.testing.runOnMainLooper
 import io.github.danielfreitasdev.sigilo.ui.theme.SigiloTheme
 import java.time.Duration
 import kotlin.test.assertIs
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -73,7 +73,13 @@ abstract class ScreenTestBase {
             backupDocuments = documents
         )
         biometrics.settings = container.settings
-        runBlocking { container.vault.initialize() }
+        runOnMainLooper {
+            container.vault.initialize()
+            // O `BackupManager` começa a ler as preferências, a partir da thread principal, assim que
+            // é criado. Esta leitura espera a inicialização do DataStore acabar antes de o teste
+            // começar: nenhum teste parte com ela a meio caminho.
+            container.settings.current()
+        }
     }
 
     @After
@@ -132,14 +138,14 @@ abstract class ScreenTestBase {
 
     protected fun entries() = assertIs<VaultState.Unlocked>(container.vault.state.value).entries
 
-    protected fun openVaultWith(vararg items: Pair<EntryDetails, String>) = runBlocking {
+    protected fun openVaultWith(vararg items: Pair<EntryDetails, String>) = runOnMainLooper {
         container.settings.setUsername("Daniel")
         container.vault.create(master.toCharArray())
         for ((details, password) in items) container.vault.addEntry(details, password)
     }
 
     /** Arquivo de cofre de outro aparelho, com [master] como senha mestra e o item "Banco". */
-    protected fun otherDeviceBackup(): ByteArray = runBlocking {
+    protected fun otherDeviceBackup(): ByteArray = runOnMainLooper {
         val other = VaultRepository(
             storage = VaultStorage(folder.newFolder().toPath()),
             dispatcher = Dispatchers.IO,

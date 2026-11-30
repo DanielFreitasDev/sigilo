@@ -10,11 +10,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import io.github.danielfreitasdev.sigilo.core.model.EntryDetails
 import io.github.danielfreitasdev.sigilo.core.vault.VaultState
+import io.github.danielfreitasdev.sigilo.testing.runOnMainLooper
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 /**
@@ -124,7 +124,7 @@ class ConcealOnBackgroundTest : SuggestionsTestBase() {
 
     @Test
     fun `com o app fora da frente o dialogo da senha mestra some com o que foi digitado`() {
-        runBlocking { container.settings.setBlockScreenshots(true) }
+        runOnMainLooper { container.settings.setBlockScreenshots(true) }
         openVaultWith()
         launch()
         waitFor("Seu cofre está vazio")
@@ -154,7 +154,7 @@ class ConcealOnBackgroundTest : SuggestionsTestBase() {
         val seen = mutableListOf<String>()
 
         rule.mainClock.autoAdvance = false
-        runBlocking { container.vault.lock() }
+        runOnMainLooper { container.vault.lock() }
         // A tela de detalhe está com a senha revelada. Depois de trancar, nenhum quadro pode trazer o
         // item, nem os da troca para a tela de desbloqueio.
         repeat(20) {
