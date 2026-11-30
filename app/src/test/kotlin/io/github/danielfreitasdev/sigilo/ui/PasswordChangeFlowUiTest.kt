@@ -185,4 +185,21 @@ class PasswordChangeFlowUiTest : ScreenTestBase() {
         waitFor("vence em 7 dias")
         waitFor("Precisam de atenção")
     }
+
+    @Test
+    fun `a senha copiada na troca e a que ficou gravada mesmo com metade de um emoji`() {
+        // Metade de um emoji não tem como ser gravada: o cofre a troca por um caractere de
+        // substituição. O que vai para a área de transferência tem de ser o que ficou no cofre, ou o
+        // dono colaria no sistema uma senha diferente da guardada.
+        openVaultWith(EntryDetails("GLPI") to "Primeira#1")
+        openChangePassword()
+
+        rule.onNodeWithText("Nova senha").performTextInput("Outra#2\uD83D")
+        rule.onNodeWithText("Salvar e copiar").performClick()
+
+        awaitUntil(what = "a troca ser gravada") { entries().single().password != "Primeira#1" }
+        val stored = entries().single().password
+        assertEquals("Outra#2\uFFFD", stored)
+        awaitUntil(what = "a senha gravada ir para a área de transferência") { clipboardText() == stored }
+    }
 }

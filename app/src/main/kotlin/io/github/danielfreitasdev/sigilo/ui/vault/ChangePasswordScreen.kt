@@ -32,6 +32,7 @@ import io.github.danielfreitasdev.sigilo.R
 import io.github.danielfreitasdev.sigilo.core.generator.PasswordGenerator
 import io.github.danielfreitasdev.sigilo.core.model.PasswordReuse
 import io.github.danielfreitasdev.sigilo.core.model.VaultEntry
+import io.github.danielfreitasdev.sigilo.core.model.wellFormed
 import io.github.danielfreitasdev.sigilo.core.strength.PasswordStrength
 import io.github.danielfreitasdev.sigilo.core.vault.VaultRepository
 import io.github.danielfreitasdev.sigilo.data.StrengthService
@@ -93,7 +94,8 @@ class ChangePasswordViewModel(
 
     private val knownHints: List<String> = listOfNotNull(entry?.title, entry?.username) + entry?.allPasswords.orEmpty()
 
-    val reuse: PasswordReuse? get() = newPassword.text.toString().takeIf { it.isNotEmpty() }?.let { entry?.reuseOf(it) }
+    // Compara o texto como ele será gravado (veja `wellFormed`), que é como o histórico o guarda.
+    val reuse: PasswordReuse? get() = newPassword.text.toString().takeIf { it.isNotEmpty() }?.let { entry?.reuseOf(it.wellFormed()) }
 
     val canSave: Boolean get() = newPassword.text.isNotEmpty() && reuse != PasswordReuse.Current && !saving
 
@@ -106,8 +108,9 @@ class ChangePasswordViewModel(
             try {
                 val chosen = newPassword.text.toString()
                 saved = notices.guardVaultWrite {
-                    vault.changePassword(id, chosen)
-                    onSaved(chosen)
+                    // Entrega a senha como ficou gravada, e não como foi digitada: o que o dono cola
+                    // no sistema tem de ser exatamente o que o cofre guarda.
+                    onSaved(vault.changePassword(id, chosen).password)
                 }
             } finally {
                 // Depois de salvar, o botão continua ocupado até a tela sair de cena: um segundo
