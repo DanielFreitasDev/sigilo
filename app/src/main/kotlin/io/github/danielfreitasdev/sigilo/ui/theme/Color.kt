@@ -186,7 +186,19 @@ internal fun contrastPairs(scheme: ColorScheme, sigilo: SigiloColors): List<Cont
             }
         }
     }
-    return overSurfaces + listOf(
+    // Fundos que as telas também usam e que só recebem o texto padrão e o secundário.
+    val textOnlySurfaces = listOf(
+        "surfaceBright" to scheme.surfaceBright,
+        "surfaceContainerLowest" to scheme.surfaceContainerLowest,
+        "secondaryContainer" to scheme.secondaryContainer
+    )
+    val textOverSurfaces = buildList {
+        for ((surfaceName, surface) in textOnlySurfaces) {
+            add(ContrastPair("onSurface sobre $surfaceName", scheme.onSurface, surface, TEXT))
+            add(ContrastPair("onSurfaceVariant sobre $surfaceName", scheme.onSurfaceVariant, surface, TEXT))
+        }
+    }
+    return overSurfaces + textOverSurfaces + listOf(
         ContrastPair("onPrimary sobre primary", scheme.onPrimary, scheme.primary, TEXT),
         ContrastPair("onPrimaryContainer sobre primaryContainer", scheme.onPrimaryContainer, scheme.primaryContainer, TEXT),
         ContrastPair("onSecondary sobre secondary", scheme.onSecondary, scheme.secondary, TEXT),

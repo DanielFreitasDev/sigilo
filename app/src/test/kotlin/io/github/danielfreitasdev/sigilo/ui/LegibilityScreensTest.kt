@@ -2,12 +2,17 @@ package io.github.danielfreitasdev.sigilo.ui
 
 import android.app.Application
 import android.net.Uri
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
+import io.github.danielfreitasdev.sigilo.AppNotice
 import io.github.danielfreitasdev.sigilo.core.model.EntryDetails
 import io.github.danielfreitasdev.sigilo.data.ThemeMode
 import java.io.ByteArrayInputStream
@@ -284,6 +289,87 @@ abstract class LegibilityScreens(theme: ThemeMode) : LegibilityTestBase(theme) {
         waitFor("Abrir com a digital?")
 
         assertLegible("convite de biometria", minimumTexts = 3)
+    }
+
+    // --- estados que antes ficavam de fora da medição ---
+
+    private fun openSettings() {
+        openVaultWith()
+        launchThemed()
+        waitFor("Seu cofre está vazio")
+        rule.onNodeWithText("Ajustes").performClick()
+        waitFor("Aparência")
+    }
+
+    /**
+     * As linhas do fim dos Ajustes ficam abaixo da dobra e da navegação flutuante: aciona o clique pela
+     * semântica, sem rolar. Rolar deixaria texto esmaecido na borda de cima, que a medição não mede.
+     */
+    private fun openSettingsRow(title: String) {
+        rule.onNodeWithText(title).performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    @Test
+    fun `dialogo de escolha do bloqueio automatico e legivel`() {
+        openSettings()
+        openSettingsRow("Bloqueio automático")
+        rule.waitUntil(15_000) { rule.onAllNodesWithText("Bloqueio automático").fetchSemanticsNodes().size == 2 }
+
+        assertLegible("diálogo do bloqueio automático", minimumTexts = 5)
+    }
+
+    @Test
+    fun `dialogo de escolha da area de transferencia e legivel`() {
+        openSettings()
+        openSettingsRow("Limpar área de transferência")
+        rule.waitUntil(15_000) { rule.onAllNodesWithText("Limpar área de transferência").fetchSemanticsNodes().size == 2 }
+
+        assertLegible("diálogo da área de transferência", minimumTexts = 4)
+    }
+
+    @Test
+    fun `dialogo sobre o Sigilo e legivel`() {
+        openSettings()
+        openSettingsRow("Sobre o Sigilo")
+        waitFor("Cofre de senhas local e offline.", substring = true)
+
+        assertLegible("diálogo sobre", minimumTexts = 3)
+    }
+
+    @Test
+    fun `aviso em rodape e legivel`() {
+        openVaultWith()
+        launchThemed()
+        waitFor("Seu cofre está vazio")
+
+        container.notices.value = AppNotice.BACKUP_SAVED
+        waitFor("Backup salvo. Ele só abre com a senha mestra de hoje.")
+
+        assertLegible("aviso em rodapé", minimumTexts = 4)
+    }
+
+    @Test
+    fun `aviso de falha em rodape e legivel`() {
+        openVaultWith()
+        launchThemed()
+        waitFor("Seu cofre está vazio")
+
+        container.notices.value = AppNotice.STORAGE_FAILED
+        waitFor("Não foi possível gravar no armazenamento do aparelho", substring = true)
+
+        assertLegible("aviso de falha em rodapé", minimumTexts = 4)
+    }
+
+    @Test
+    fun `detalhe com a senha atual e a do historico reveladas e legivel`() {
+        openDetail()
+
+        // Cada clique vira o primeiro "Mostrar" que sobra em "Ocultar": a atual primeiro, depois a do histórico.
+        repeat(2) { rule.onAllNodesWithContentDescription("Mostrar")[0].performScrollTo().performClick() }
+        waitFor("Primeira#1")
+        waitFor("Segunda#2")
+
+        assertLegible("detalhe com senhas reveladas", minimumTexts = 8)
     }
 }
 
