@@ -135,8 +135,10 @@ class OnboardingViewModel(
             } else {
                 backup = loaded.first
                 backupName = loaded.second
-                error = null
-                step = OnboardingStep.RESTORE
+                // O arquivo pode chegar de outro app ("abrir com") no meio da criação do cofre, ou por
+                // cima de outro arquivo já escolhido. A senha que estava digitada era para outra coisa:
+                // não pode ir parar no campo da senha deste backup.
+                goTo(OnboardingStep.RESTORE)
             }
         }
     }
@@ -175,9 +177,15 @@ class OnboardingViewModel(
                         password.wipe()
                     }
 
-                    RestoreResult.InvalidFile -> error = OnboardingError.INVALID_BACKUP
+                    RestoreResult.InvalidFile -> {
+                        error = OnboardingError.INVALID_BACKUP
+                        password.wipe()
+                    }
 
-                    RestoreResult.NewerVersion -> error = OnboardingError.NEWER_BACKUP
+                    RestoreResult.NewerVersion -> {
+                        error = OnboardingError.NEWER_BACKUP
+                        password.wipe()
+                    }
                 }
             } catch (_: IOException) {
                 error = OnboardingError.STORAGE

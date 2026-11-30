@@ -232,7 +232,14 @@ private fun CreateVault(viewModel: OnboardingViewModel) {
         }
     }
     Spacer(Modifier.height(16.dp))
-    if (viewModel.error == OnboardingError.STORAGE) ErrorText(R.string.error_storage)
+    when (viewModel.error) {
+        OnboardingError.STORAGE -> ErrorText(R.string.error_storage)
+
+        // Um arquivo recebido de outro app enquanto esta tela estava aberta.
+        OnboardingError.UNREADABLE_FILE -> ErrorText(R.string.error_unreadable_file)
+
+        else -> Unit
+    }
     PrimaryButton(
         text = stringResource(R.string.create_action),
         onClick = viewModel::create,
@@ -264,6 +271,7 @@ private fun RestoreVault(viewModel: OnboardingViewModel) {
             OnboardingError.INVALID_BACKUP -> ErrorText(R.string.error_invalid_backup)
             OnboardingError.NEWER_BACKUP -> ErrorText(R.string.error_newer_backup)
             OnboardingError.STORAGE -> ErrorText(R.string.error_storage)
+            OnboardingError.UNREADABLE_FILE -> ErrorText(R.string.error_unreadable_file)
             else -> Unit
         }
     }
