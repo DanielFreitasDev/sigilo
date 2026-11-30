@@ -1036,6 +1036,22 @@ class VaultRepositoryTest {
     }
 
     @Test
+    fun `copia de seguranca que nao se deixa ler nao impede de abrir o principal integro`() = scope.runTest {
+        val repository = repository()
+        repository.create(master.toCharArray())
+        repository.addGlpi()
+        // Erro de leitura que não é "arquivo inexistente": no lugar da cópia há um diretório.
+        Files.deleteIfExists(backupFile)
+        Files.createDirectory(backupFile)
+
+        val reopened = repository()
+        assertEquals(UnlockResult.Success(), reopened.unlock(master.toCharArray()))
+        assertEquals(listOf("GLPI"), entries(reopened).map { it.title })
+        reopened.lock()
+        assertEquals(UnlockResult.Success(), reopened.unlockWithKey(assertNotNull(repository.copyOfVaultKey())))
+    }
+
+    @Test
     fun `nao sobra arquivo temporario depois de gravar`() = scope.runTest {
         val repository = repository()
         repository.create(master.toCharArray())

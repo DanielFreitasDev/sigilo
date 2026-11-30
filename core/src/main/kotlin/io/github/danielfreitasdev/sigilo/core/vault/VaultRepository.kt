@@ -15,6 +15,7 @@ import io.github.danielfreitasdev.sigilo.core.model.EntryDetails
 import io.github.danielfreitasdev.sigilo.core.model.VaultContent
 import io.github.danielfreitasdev.sigilo.core.model.VaultEntry
 import io.github.danielfreitasdev.sigilo.core.model.wellFormed
+import java.io.IOException
 import java.security.SecureRandom
 import java.time.Clock
 import java.util.UUID
@@ -415,13 +416,18 @@ class VaultRepository(
      * senha antiga; uma ilegível não protege nada. Nos dois casos ela passa a ser igual ao principal.
      */
     private fun dropForeignBackup(mainFile: ByteArray, header: VaultHeader) {
-        val backup = storage.readBackup() ?: return
-        val sameVault = try {
-            VaultFile.parse(backup).header.bytes.contentEquals(header.bytes)
-        } catch (_: InvalidVaultFileException) {
-            false
+        try {
+            val backup = storage.readBackup() ?: return
+            val sameVault = try {
+                VaultFile.parse(backup).header.bytes.contentEquals(header.bytes)
+            } catch (_: InvalidVaultFileException) {
+                false
+            }
+            if (!sameVault) storage.resetBackup(mainFile)
+        } catch (_: IOException) {
+            // É só arrumação: a cópia que não se deixa ler (erro de disco) não pode impedir de abrir
+            // um arquivo principal íntegro. A próxima gravação do cofre refaz a cópia.
         }
-        if (!sameVault) storage.resetBackup(mainFile)
     }
 
     private suspend fun mutateEntry(id: String, transform: (VaultEntry) -> VaultEntry): VaultEntry = mutate { content ->
