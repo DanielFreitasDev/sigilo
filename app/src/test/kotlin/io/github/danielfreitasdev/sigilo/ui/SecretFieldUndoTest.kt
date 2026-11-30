@@ -10,6 +10,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import io.github.danielfreitasdev.sigilo.core.model.EntryDetails
 import io.github.danielfreitasdev.sigilo.core.vault.VaultState
 import io.github.danielfreitasdev.sigilo.ui.components.SecretField
@@ -19,6 +22,8 @@ import io.github.danielfreitasdev.sigilo.ui.onboarding.OnboardingStep
 import io.github.danielfreitasdev.sigilo.ui.onboarding.OnboardingViewModel
 import io.github.danielfreitasdev.sigilo.ui.theme.SigiloTheme
 import io.github.danielfreitasdev.sigilo.ui.unlock.UnlockViewModel
+import io.github.danielfreitasdev.sigilo.ui.vault.ChangePasswordViewModel
+import io.github.danielfreitasdev.sigilo.ui.vault.EntryEditorViewModel
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -132,6 +137,45 @@ class SecretFieldUndoTest : ScreenTestBase() {
         assertEquals("", viewModel.password.text.toString())
         assertTrue(viewModel.password.hasNothingToUndo())
         assertTrue(viewModel.confirmation.hasNothingToUndo())
+    }
+
+    /** Cria o ViewModel num dono próprio e o destrói, como a tela faz ao sair ou ao trancar. */
+    private fun <T : ViewModel> createdAndCleared(create: () -> T, use: (T) -> Unit): T {
+        val store = ViewModelStore()
+        val factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <V : ViewModel> create(modelClass: Class<V>): V = create() as V
+        }
+        val viewModel = ViewModelProvider(store, factory)["vm", ViewModel::class.java]
+        @Suppress("UNCHECKED_CAST")
+        use(viewModel as T)
+        store.clear()
+        return viewModel
+    }
+
+    @Test
+    fun `sair do cadastro de um item apaga a senha digitada e o desfazer dela`() {
+        openVaultWith()
+
+        val viewModel = createdAndCleared(
+            { EntryEditorViewModel(container.vault, container.strength, container.generator, container.notices, null) }
+        ) { it.password.setTextAndPlaceCursorAtEnd("Senha-nova#1") }
+
+        assertEquals("", viewModel.password.text.toString())
+        assertTrue(viewModel.password.hasNothingToUndo())
+    }
+
+    @Test
+    fun `sair da troca de senha de um item apaga a senha digitada e o desfazer dela`() {
+        openVaultWith(EntryDetails("Banco") to "Senha-do-banco#1")
+        val id = entries().single().id
+
+        val viewModel = createdAndCleared(
+            { ChangePasswordViewModel(container.vault, container.strength, container.generator, container.notices, id) }
+        ) { it.newPassword.setTextAndPlaceCursorAtEnd("Senha-nova#2") }
+
+        assertEquals("", viewModel.newPassword.text.toString())
+        assertTrue(viewModel.newPassword.hasNothingToUndo())
     }
 
     @Test

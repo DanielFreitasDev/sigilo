@@ -62,6 +62,7 @@ import io.github.danielfreitasdev.sigilo.ui.components.SectionLabel
 import io.github.danielfreitasdev.sigilo.ui.components.SigiloField
 import io.github.danielfreitasdev.sigilo.ui.components.StrengthMeter
 import io.github.danielfreitasdev.sigilo.ui.components.TonalButton
+import io.github.danielfreitasdev.sigilo.ui.components.wipe
 import io.github.danielfreitasdev.sigilo.ui.generator.GeneratorController
 import io.github.danielfreitasdev.sigilo.ui.generator.GeneratorPanel
 import io.github.danielfreitasdev.sigilo.ui.generator.SuggestionAction
@@ -99,6 +100,9 @@ class EntryEditorViewModel(
         private set
 
     val suggestions: GeneratorController? = if (isNew) GeneratorController(generator, strengthService, viewModelScope) else null
+
+    /** Ao sair da tela ou trancar o cofre, a senha digitada não fica no campo nem no "desfazer" dele. */
+    override fun onCleared() = password.wipe()
 
     init {
         if (isNew) {

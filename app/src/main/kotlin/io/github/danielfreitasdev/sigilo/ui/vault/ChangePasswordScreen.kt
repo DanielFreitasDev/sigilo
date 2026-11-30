@@ -49,6 +49,7 @@ import io.github.danielfreitasdev.sigilo.ui.components.SectionLabel
 import io.github.danielfreitasdev.sigilo.ui.components.SigiloCard
 import io.github.danielfreitasdev.sigilo.ui.components.StrengthMeter
 import io.github.danielfreitasdev.sigilo.ui.components.rememberReveal
+import io.github.danielfreitasdev.sigilo.ui.components.wipe
 import io.github.danielfreitasdev.sigilo.ui.generator.GeneratorController
 import io.github.danielfreitasdev.sigilo.ui.generator.GeneratorPanel
 import io.github.danielfreitasdev.sigilo.ui.generator.SuggestionAction
@@ -76,6 +77,9 @@ class ChangePasswordViewModel(
     // As sugestões nunca repetem a senha atual nem qualquer uma do histórico deste item.
     val suggestions =
         GeneratorController(generator, strengthService, viewModelScope, exclude = { entry?.allPasswords.orEmpty() })
+
+    /** Ao sair da tela ou trancar o cofre, a senha digitada não fica no campo nem no "desfazer" dele. */
+    override fun onCleared() = newPassword.wipe()
 
     init {
         viewModelScope.launch {
