@@ -83,8 +83,9 @@ class UnlockViewModel(
             val secret = password.secretChars()
             // Anotado antes de qualquer espera: se a tela apagar daqui em diante, o cofre não abre.
             val lockRequestsBefore = vault.lockRequestCount
-            // A tentativa desta vez entrou na contagem? Só o que foi contado pode ser perdoado.
+            // A tentativa desta vez entrou na contagem? E a senha chegou a ser recusada pelo cofre?
             var counted = false
+            var refuted = false
             try {
                 // Conta antes de testar: quem fechar o app no meio do cálculo não escapa da contagem.
                 // Se ainda há espera a cumprir, a senha nem chega a ser testada.
@@ -98,6 +99,7 @@ class UnlockViewModel(
                     }
 
                     UnlockResult.WrongPassword -> {
+                        refuted = true
                         val attempts = settings.current().failedUnlockAttempts
                         error = UnlockError.WrongPassword((LockoutPolicy.FREE_ATTEMPTS - attempts).coerceAtLeast(0))
                         rejections++
@@ -125,14 +127,7 @@ class UnlockViewModel(
                 // palpite recusado pelo arquivo principal volta como "senha incorreta", e não como
                 // erro), então ela sai da contagem. As anteriores ficam: zerar tudo desligaria o
                 // freio, e deixar esta contada puniria o dono, com a senha certa, por um disco ruim.
-                // Se a falha foi ao contar, não há o que perdoar. E o perdão grava nas preferências:
-                // com o armazenamento ruim ele também pode falhar, e aí a tentativa fica contada.
-                if (counted) {
-                    try {
-                        settings.forgiveUnlockAttempt()
-                    } catch (_: IOException) {
-                    }
-                }
+                settings.forgiveAttemptAfterStorageFailure(counted, refuted)
                 error = UnlockError.Storage
             } finally {
                 secret.fill('\u0000')

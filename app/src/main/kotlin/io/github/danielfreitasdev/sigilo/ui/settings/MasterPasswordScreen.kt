@@ -108,6 +108,8 @@ class MasterPasswordViewModel(
         viewModelScope.launch {
             val old = current.secretChars()
             val next = new.secretChars()
+            var counted = false
+            var refuted = false
             try {
                 // A senha atual passa pelo mesmo freio da tela de desbloqueio: com o cofre aberto na
                 // mão, ninguém fica testando senhas mestras à vontade por aqui.
@@ -116,7 +118,9 @@ class MasterPasswordViewModel(
                     autoLocker.lockNow()
                     return@launch
                 }
+                counted = true
                 if (!vault.changeMasterPassword(old, next)) {
+                    refuted = true
                     wrongCurrent = true
                     if (settings.current().blockRemainingMillis(clock.elapsedMillis(), clock.bootCount()) > 0) autoLocker.lockNow()
                     return@launch
@@ -127,8 +131,10 @@ class MasterPasswordViewModel(
                 confirmation.wipe()
                 onDone(renewBiometrics(activity))
             } catch (_: IOException) {
-                // Chegou a gravar, então a senha atual estava certa: a tentativa não conta contra o dono.
-                settings.resetFailedUnlocks()
+                // O armazenamento falhou. Se a senha atual não chegou a ser recusada, esta tentativa
+                // sai da contagem; as anteriores ficam. Zerar tudo aqui, como antes, apagava erros
+                // verdadeiros sempre que a falha vinha da própria contagem.
+                settings.forgiveAttemptAfterStorageFailure(counted, refuted)
                 notices.value = AppNotice.STORAGE_FAILED
             } catch (_: VaultLockedException) {
                 // O cofre trancou no meio; a tela de desbloqueio já tomou o lugar desta.

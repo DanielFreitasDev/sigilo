@@ -92,7 +92,13 @@ fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
     val settings by container.settings.settings.collectAsStateWithLifecycle(AppSettings())
     var dialog by remember { mutableStateOf<Choice?>(null) }
     val masterPasswordGate = viewModel {
-        ConfirmMasterPasswordViewModel(container.vault, container.settings, container.monotonicClock, container.autoLocker)
+        ConfirmMasterPasswordViewModel(
+            container.vault,
+            container.settings,
+            container.monotonicClock,
+            container.autoLocker,
+            container.notices
+        )
     }
     // Reconsulta ao voltar para o app: o usuário pode ter ido cadastrar uma digital no Android.
     var biometricAvailability by remember { mutableStateOf(container.biometrics.availability()) }

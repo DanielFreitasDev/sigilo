@@ -41,6 +41,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
@@ -124,12 +126,21 @@ class UnlockLockoutTest {
         notices
     )
 
+    private fun confirmViewModel() =
+        ConfirmMasterPasswordViewModel(vault, settings, clock, AutoLocker(vault, settings, ioScope, clock) { true }, notices)
+
     /** Preferências de verdade, com a gravação podendo ser segurada logo depois de feita. */
     private class HeldStore(private val real: DataStore<Preferences>) : DataStore<Preferences> {
         @Volatile private var gate: CompletableDeferred<Unit>? = null
         private val written = CompletableDeferred<Unit>()
 
-        override val data get() = real.data
+        /** Com `true`, toda leitura nova das preferências falha. */
+        @Volatile var failReads = false
+
+        override val data = flow {
+            if (failReads) throw IOException("armazenamento falhou (teste)")
+            emitAll(real.data)
+        }
 
         val holding get() = written.isCompleted
 
@@ -285,6 +296,28 @@ class UnlockLockoutTest {
     }
 
     @Test
+    fun `palpite recusado continua contado mesmo que as preferencias falhem em seguida`() {
+        runOnMainLooper {
+            vault.create(master.toCharArray())
+            vault.lock()
+            repeat(2) { assertTrue(settings.recordUnlockAttempt(clock.elapsed, clock.boot)) }
+        }
+        val viewModel = unlockViewModel()
+        pumpUntil("as preferências") { viewModel.settingsLoaded }
+        viewModel.password.setTextAndPlaceCursorAtEnd("um palpite errado")
+        // A tentativa é contada e a senha é recusada; a releitura das preferências, depois, falha.
+        store.failReads = true
+
+        viewModel.unlockWithPassword()
+        pumpUntil("a tentativa terminar") { !viewModel.busy }
+        settle()
+        store.failReads = false
+
+        assertEquals(UnlockError.Storage, viewModel.error)
+        assertEquals(3, attempts(), "um palpite já recusado saiu da contagem")
+    }
+
+    @Test
     fun `senha certa com o conteudo danificado e a copia ilegivel nao fica contada como erro`() {
         runOnMainLooper {
             vault.create(master.toCharArray())
@@ -320,7 +353,7 @@ class UnlockLockoutTest {
         runOnMainLooper { vault.create(master.toCharArray()) }
         val store = ViewModelStore()
         val factory = viewModelFactory {
-            initializer { ConfirmMasterPasswordViewModel(vault, settings, clock, AutoLocker(vault, settings, ioScope, clock) { true }) }
+            initializer { confirmViewModel() }
         }
         val viewModel = ViewModelProvider.create(store, factory)[ConfirmMasterPasswordViewModel::class]
         viewModel.ask(ProtectedAction.SAVE_COPY)
@@ -451,6 +484,95 @@ class UnlockLockoutTest {
         assertEquals(5, guesses)
         assertIs<VaultState.Locked>(vault.state.value)
         assertEquals(30_000, remainingBlock())
+    }
+
+    @Test
+    fun `na troca de senha mestra falha ao contar a tentativa nao apaga os erros anteriores`() {
+        runOnMainLooper {
+            vault.create(master.toCharArray())
+            repeat(4) { assertTrue(settings.recordUnlockAttempt(clock.elapsed, clock.boot)) }
+        }
+        val viewModel = masterPasswordViewModel()
+        val newPassword = "tamandua-violino-orvalho-77"
+        viewModel.current.setTextAndPlaceCursorAtEnd("um palpite qualquer")
+        viewModel.new.setTextAndPlaceCursorAtEnd(newPassword)
+        viewModel.confirmation.setTextAndPlaceCursorAtEnd(newPassword)
+        pumpUntil("o formulário ficar pronto") { viewModel.canSave }
+        // As preferências param de gravar: nem a contagem da tentativa, nem o que vier depois.
+        store.writesLeft = 0
+
+        viewModel.save(null) { }
+        pumpUntil("a tentativa terminar") { !viewModel.saving }
+        settle()
+        store.writesLeft = null
+
+        // Nenhuma exceção escapou, o dono foi avisado, e os quatro erros de antes continuam contados.
+        assertEquals(AppNotice.STORAGE_FAILED, notices.value)
+        assertEquals(4, attempts(), "a falha de armazenamento zerou o freio de tentativas")
+    }
+
+    @Test
+    fun `na troca de senha mestra a senha atual recusada continua contada mesmo com falha depois`() {
+        runOnMainLooper {
+            vault.create(master.toCharArray())
+            repeat(2) { assertTrue(settings.recordUnlockAttempt(clock.elapsed, clock.boot)) }
+        }
+        val viewModel = masterPasswordViewModel()
+        val newPassword = "tamandua-violino-orvalho-77"
+        viewModel.current.setTextAndPlaceCursorAtEnd("um palpite qualquer")
+        viewModel.new.setTextAndPlaceCursorAtEnd(newPassword)
+        viewModel.confirmation.setTextAndPlaceCursorAtEnd(newPassword)
+        pumpUntil("o formulário ficar pronto") { viewModel.canSave }
+
+        viewModel.save(null) { }
+        pumpUntil("a tentativa terminar") { !viewModel.saving }
+        settle()
+
+        assertTrue(viewModel.wrongCurrent)
+        assertEquals(3, attempts())
+    }
+
+    @Test
+    fun `no dialogo da senha mestra falha das preferencias vira aviso e nao apaga os erros anteriores`() {
+        runOnMainLooper {
+            vault.create(master.toCharArray())
+            repeat(3) { assertTrue(settings.recordUnlockAttempt(clock.elapsed, clock.boot)) }
+        }
+        val viewModel = confirmViewModel()
+        viewModel.ask(ProtectedAction.ALLOW_SCREENSHOTS)
+        viewModel.password.setTextAndPlaceCursorAtEnd("um palpite qualquer")
+        store.writesLeft = 0
+        var confirmed = false
+
+        viewModel.confirm { confirmed = true }
+        pumpUntil("a conferência terminar") { !viewModel.checking }
+        settle()
+        store.writesLeft = null
+
+        assertFalse(confirmed)
+        assertNull(viewModel.pending)
+        assertEquals(AppNotice.STORAGE_FAILED, notices.value)
+        assertEquals(3, attempts())
+    }
+
+    @Test
+    fun `no dialogo da senha mestra falha ao gravar o ajuste nao derruba o app nem conta contra o dono`() {
+        runOnMainLooper {
+            vault.create(master.toCharArray())
+            repeat(2) { assertTrue(settings.recordUnlockAttempt(clock.elapsed, clock.boot)) }
+        }
+        val viewModel = confirmViewModel()
+        viewModel.ask(ProtectedAction.ALLOW_SCREENSHOTS)
+        viewModel.password.setTextAndPlaceCursorAtEnd(master)
+
+        // A senha estava certa e a contagem já foi zerada; é o ajuste que falha ao gravar.
+        viewModel.confirm { throw IOException("armazenamento falhou (teste)") }
+        pumpUntil("a conferência terminar") { !viewModel.checking }
+        settle()
+
+        assertNull(viewModel.pending)
+        assertEquals(AppNotice.STORAGE_FAILED, notices.value)
+        assertEquals(0, attempts())
     }
 
     @Test

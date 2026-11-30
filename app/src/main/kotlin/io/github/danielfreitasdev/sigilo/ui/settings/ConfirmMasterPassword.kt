@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.danielfreitasdev.sigilo.AppNotice
 import io.github.danielfreitasdev.sigilo.R
 import io.github.danielfreitasdev.sigilo.core.vault.VaultLockedException
 import io.github.danielfreitasdev.sigilo.core.vault.VaultRepository
@@ -30,6 +31,8 @@ import io.github.danielfreitasdev.sigilo.ui.components.SecretField
 import io.github.danielfreitasdev.sigilo.ui.components.SigiloAlertDialog
 import io.github.danielfreitasdev.sigilo.ui.components.secretChars
 import io.github.danielfreitasdev.sigilo.ui.components.wipe
+import java.io.IOException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -58,7 +61,8 @@ class ConfirmMasterPasswordViewModel(
     private val vault: VaultRepository,
     private val settings: SettingsRepository,
     private val clock: MonotonicClock,
-    private val autoLocker: AutoLocker
+    private val autoLocker: AutoLocker,
+    private val notices: MutableStateFlow<AppNotice?>
 ) : ViewModel() {
     val password = TextFieldState()
 
@@ -95,6 +99,8 @@ class ConfirmMasterPasswordViewModel(
         checking = true
         viewModelScope.launch {
             val secret = password.secretChars()
+            var counted = false
+            var refuted = false
             try {
                 // O mesmo freio da tela de desbloqueio: com o cofre aberto na mão, ninguém fica
                 // testando senhas mestras à vontade por aqui. Com espera a cumprir, o cofre tranca.
@@ -102,14 +108,22 @@ class ConfirmMasterPasswordViewModel(
                     autoLocker.lockNow()
                     return@launch
                 }
+                counted = true
                 if (vault.verifyMasterPassword(secret)) {
                     settings.resetFailedUnlocks()
                     pending = null
                     onConfirmed(action)
                 } else {
+                    refuted = true
                     wrong = true
                     if (settings.current().blockRemainingMillis(clock.elapsedMillis(), clock.bootCount()) > 0) autoLocker.lockNow()
                 }
+            } catch (_: IOException) {
+                // As preferências não gravaram (ao contar a tentativa ou ao aplicar o ajuste). Sem
+                // este tratamento a exceção derrubava o app. O diálogo fecha e o app avisa.
+                settings.forgiveAttemptAfterStorageFailure(counted, refuted)
+                pending = null
+                notices.value = AppNotice.STORAGE_FAILED
             } catch (_: VaultLockedException) {
                 // O cofre trancou no meio; a tela de desbloqueio já tomou o lugar desta.
             } finally {

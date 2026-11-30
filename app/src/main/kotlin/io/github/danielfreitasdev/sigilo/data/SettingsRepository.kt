@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.danielfreitasdev.sigilo.BuildConfig
 import io.github.danielfreitasdev.sigilo.core.security.LockoutPolicy
+import java.io.IOException
 import java.util.Base64
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -178,6 +179,21 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         preferences.remove(BLOCK_WAIT)
         preferences.remove(BLOCK_STARTED)
         preferences.remove(BLOCK_BOOT)
+    }
+
+    /**
+     * O que fazer com a tentativa em curso quando o armazenamento falha no meio dela. A tentativa só
+     * sai da contagem se entrou nela ([counted]) e se a senha não chegou a ser recusada ([refuted]):
+     * um palpite já recusado continua contado, e o que não foi contado não tem o que perdoar. O perdão
+     * grava nas preferências, e com o armazenamento ruim também pode falhar: aí a tentativa fica
+     * contada, que é o lado seguro. Nunca lança.
+     */
+    suspend fun forgiveAttemptAfterStorageFailure(counted: Boolean, refuted: Boolean) {
+        if (!counted || refuted) return
+        try {
+            forgiveUnlockAttempt()
+        } catch (_: IOException) {
+        }
     }
 
     suspend fun resetFailedUnlocks() = store.edit {
