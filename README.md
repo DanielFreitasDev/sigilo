@@ -114,17 +114,27 @@ flowchart LR
   invalidada se alguém cadastrar uma digital nova no aparelho. Ela fica no chip de segurança
   dedicado (StrongBox) quando o aparelho tem; se o chip falhar, cai para o ambiente seguro padrão
   do processador (TEE).
+- **O que abre uma porta pede a senha mestra.** Ativar a biometria, liberar capturas de tela e
+  ligar o backup automático só acontecem com a senha mestra, mesmo com o cofre já aberto. Quem pega
+  o celular destrancado não sai dali com um jeito próprio de voltar.
 - **Tranca sozinho.** Ao ficar em segundo plano (1 minuto por padrão) e na hora quando a tela apaga.
   O prazo é conferido também por um relógio que continua contando com o aparelho dormindo.
 - **Freio contra palpites.** Depois de quatro erros, cada nova tentativa impõe uma espera crescente,
-  medida por um relógio que não se altera mudando a hora do aparelho.
-- **Discreto.** Bloqueia capturas de tela, limpa a área de transferência e fica fora do
-  preenchimento automático e do backup do Google. A limpeza da área de transferência continua
-  valendo mesmo se o Android encerrar o app, e o app pede ao Android que nenhum outro app desenhe
-  por cima das telas dele.
+  medida por um relógio que não se altera mudando a hora do aparelho. Uma senha mestra nova precisa
+  ter 15 caracteres e nota "Forte".
+- **Discreto.** Bloqueia capturas de tela, esconde o cofre da lista de apps recentes, limpa a área
+  de transferência e fica fora do preenchimento automático e do backup do Google. Os campos de
+  senha não guardam histórico de "desfazer", o teclado é avisado para não aprender o que você
+  digita, e uma senha revelada volta a se ocultar sozinha em 30 segundos. A limpeza da área de
+  transferência continua valendo mesmo se o Android encerrar o app, e o app pede ao Android que
+  nenhum outro app desenhe por cima das telas dele.
+- **Build conferido.** O build confere o SHA-256 de cada dependência, e o CI reprova um APK que peça
+  qualquer permissão além das duas do app.
 
 O modelo de ameaças completo, incluindo **o que o app não consegue proteger**, está em
-[docs/SEGURANCA.md](docs/SEGURANCA.md). Para relatar uma falha, veja [SECURITY.md](SECURITY.md).
+[docs/SEGURANCA.md](docs/SEGURANCA.md). A auditoria de segurança feita antes da 1.2.0, com cada
+achado, a correção e o teste que a prova, está em [docs/AUDITORIA.md](docs/AUDITORIA.md). Para
+relatar uma falha, veja [SECURITY.md](SECURITY.md).
 
 > [!WARNING]
 > **Não existe recuperação de senha mestra.** Se você esquecê-la, ninguém abre o cofre. Faça o
@@ -225,6 +235,26 @@ de tela de ponta a ponta. Um cofre gravado pela 1.0.0 fica guardado em
 `core/src/test/resources/fixtures/`, como prova de que as versões novas continuam abrindo o que a
 antiga gravou.
 
+O que recebe arquivo de fora passa por **fuzzing** (teste com milhares de entradas geradas e
+deformadas de propósito): toda inversão de um bit do cofre da 1.0.0 tem de ser recusada, e nenhum
+conteúdo fabricado pode derrubar a leitura. A regressão roda na suíte normal em poucos segundos; a
+campanha longa fica em `core/src/test/kotlin/.../core/fuzz/FuzzCampaign.kt`, para rodar à mão antes
+de uma release.
+
+O build confere o SHA-256 de cada dependência e plugin contra `gradle/verification-metadata.xml`.
+Ao mudar qualquer versão em `gradle/libs.versions.toml`, regenere o arquivo e leia o diff antes de
+commitar (uma linha nova que você não esperava é exatamente o que a conferência existe para mostrar):
+
+```bash
+./gradlew --no-configuration-cache --write-verification-metadata sha256 \
+  spotlessCheck :core:test :app:testDebugUnitTest :app:lintDebug \
+  :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
+```
+
+Com o cache do Gradle já aquecido, alguns arquivos de metadados não são baixados de novo e ficam de
+fora da lista. Para um arquivo completo, rode o comando com `GRADLE_USER_HOME` apontando para uma
+pasta vazia. Não use `--dependency-verification=off`.
+
 A legibilidade também é testada: cada tela é desenhada nos dois temas e o contraste de cada texto
 é medido na imagem, contra o fundo que ele tem atrás. Outro teste amplia a fonte do sistema para
 200% e confere que nenhum rótulo curto é cortado.
@@ -247,6 +277,8 @@ keyPassword=...
 ```bash
 ./gradlew clean :app:assembleRelease --no-build-cache
 ```
+
+O APK sai assinado com o esquema v3 do Android (confira com `apksigner verify -v --print-certs`).
 
 O APK registra o commit de que foi gerado. Para comparar com o arquivo da página da release, gere
 a partir da tag da versão, sem alterações pendentes. Mesmo assim o SHA-256 pode não bater: o R8, que

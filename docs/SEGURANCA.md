@@ -16,7 +16,10 @@ não protege**. Os termos técnicos são explicados na primeira vez em que apare
 | Alguém cadastra uma digital nova no seu aparelho | O Android invalida a chave biométrica; o app volta a exigir a senha mestra. |
 | Outro app desenha uma janela quase invisível sobre o Sigilo para induzir um toque | O app pede ao Android que nenhum outro app desenhe por cima das telas dele (`HIDE_OVERLAY_WINDOWS`). |
 | O Android encerra o Sigilo enquanto você cola a senha em outro app | O prazo de limpeza da área de transferência está guardado em disco e há um alarme do sistema de reserva: a senha não fica copiada indefinidamente. |
-| A tela apaga com o cofre aberto | O cofre tranca na hora. Nenhum outro evento cancela esse pedido. |
+| A tela apaga com o cofre aberto | O cofre tranca na hora. Nenhum outro evento cancela esse pedido, nem uma abertura que estivesse em andamento. |
+| Alguém pega o celular com o cofre aberto | Vê o que está na tela, mas não sai dali com um jeito próprio de voltar: ativar a biometria, liberar capturas de tela e ligar o backup automático pedem a senha mestra. |
+| Alguém tenta "desfazer" no campo de senha (Ctrl+Z num teclado físico) | Nada volta. Campos de senha não guardam histórico de edição, e a senha usada é apagada junto com ele. |
+| Alguém entrega a você um arquivo de backup fabricado | Do arquivo só se aproveita o conteúdo, e só depois de conferido. O cofre restaurado ganha chave, sal e custo de derivação próprios. |
 
 ## Do que ele não protege
 
@@ -24,12 +27,19 @@ não protege**. Os termos técnicos são explicados na primeira vez em que apare
   memória do app. Um malware com acesso de root, ou um serviço de acessibilidade que você tenha
   autorizado, pode ler o que está na tela. Nenhum gerenciador de senhas resolve isso.
 - **Senha mestra fraca ou esquecida.** A senha mestra é a raiz de tudo. Não existe recuperação: sem
-  ela (e sem backup aberto por ela) os dados estão perdidos. O app exige no mínimo 10 caracteres e
-  nota "Forte".
+  ela (e sem backup aberto por ela) os dados estão perdidos. Uma senha mestra nova precisa ter no
+  mínimo 15 caracteres e nota "Forte". Os 15 caracteres são o mínimo que o NIST (o instituto de
+  padrões dos EUA, na norma SP 800-63B-4) pede para uma senha usada sozinha, sem segundo fator. Até a
+  1.1.0 o mínimo era 10; um cofre criado com essa regra continua abrindo, e vale a pena trocar a
+  senha mestra por uma mais longa.
 - **Senha copiada.** Ao copiar, a senha fica na área de transferência até a limpeza automática
   (30 s por padrão). O app marca o conteúdo como sensível, mas outro app em primeiro plano pode lê-lo
   nesse intervalo. Se o app foi encerrado, a limpeza depende do alarme de reserva, que é inexato e
   pode atrasar. Quando o Android não deixa o app conferir o que está copiado, ele limpa mesmo assim.
+  Dois casos ficam de fora. Se você mesmo mandar o Android **forçar a parada** do app logo depois de
+  copiar, o Android cancela também o alarme, e a senha fica copiada até o Sigilo ser aberto de novo.
+  E no Android 12 a marca de "conteúdo sensível" ainda não existe: o histórico de cópias do teclado
+  pode guardar a senha.
 - **Backup fora do aparelho.** O backup é cifrado, não escondido. Quem pegar o arquivo (uma pasta do
   Drive, um pendrive, um e-mail) pode tentar adivinhar a senha mestra no computador dele, sem limite
   de tentativas. O Argon2id encarece cada palpite, mas uma senha mestra fraca perde. Além disso,
@@ -40,8 +50,16 @@ não protege**. Os termos técnicos são explicados na primeira vez em que apare
   um item por engano, o arquivo passa a refletir isso em seguida.
 - **Restaurar num aparelho que já tem cofre.** Só funciona num Sigilo sem cofre. Quem já tem um cofre
   precisa limpar os dados do app antes, o que apaga o que estava lá.
-- **Memória.** Chaves são zeradas ao trancar, mas a máquina virtual do Android pode manter cópias
-  de textos (as senhas digitadas, por exemplo) até a coleta de lixo. É um limite da plataforma.
+- **Memória.** Chaves são zeradas ao trancar, e o conteúdo do cofre em claro é zerado assim que é
+  cifrado ou lido. Mas com o cofre aberto as senhas dos itens ficam em textos comuns da máquina
+  virtual do Android, que não dá para apagar: eles somem na coleta de lixo. É um limite da
+  plataforma.
+- **Nome de usuário.** O nome que você informa para a saudação ("Olá, ...") fica em claro nas
+  preferências do app, porque aparece na tela de desbloqueio, antes de o cofre abrir. Não ponha ali
+  nada que precise de segredo.
+- **Arquivo do cofre trocado por uma versão antiga dele mesmo.** O cofre detecta qualquer alteração,
+  mas não tem como saber que um arquivo íntegro e mais antigo foi posto no lugar do atual. Fazer isso
+  exige acesso de root aos arquivos do app.
 
 ## Como funciona
 
@@ -93,12 +111,35 @@ Nada do conteúdo fica em claro: nome dos itens, usuários, anotações e senhas
 parte cifrada. A gravação é **atômica** (ou a versão nova fica inteira, ou a antiga continua
 intacta) e a versão anterior é mantida em `vault.bak`.
 
+A cópia `vault.bak` recebe um tratamento diferente em cada situação, e os testes matam o processo no
+instante anterior à troca do arquivo em cada uma:
+
+- no dia a dia, o arquivo que está sendo substituído vira a cópia;
+- na troca de senha mestra e na restauração, a cópia antiga é apagada **antes** (ela abriria com a
+  senha antiga) e regravada igual ao arquivo novo;
+- na recuperação (o arquivo principal está danificado), a cópia **não é tocada**: ela é a única
+  versão boa até o principal ser substituído. Até a 1.1.0 ela era apagada antes, e uma queda do app
+  nesse instante perdia o cofre inteiro.
+
+Uma cópia que não seja deste cofre (sobra de uma troca de senha mestra interrompida na 1.0.0) é
+substituída na primeira abertura.
+
 ### A biometria
 
 Não é um "se a digital bater, libera". Uma chave AES é criada dentro do **Android Keystore** e
-configurada para só funcionar logo depois de uma digital válida (classe "forte" do Android). Essa
-chave cifra a chave do cofre. Sem o dedo do dono, nem com os arquivos do app copiados dá para
-recuperar a chave do cofre.
+configurada para só funcionar logo depois de uma digital válida (classe "forte" do Android), a cada
+uso. Essa chave cifra a chave do cofre. Sem uma digital cadastrada no aparelho, nem com os arquivos
+do app copiados dá para recuperar a chave do cofre.
+
+"Uma digital cadastrada no aparelho", e não "a sua": o Android não diz ao app de quem é o dedo.
+Qualquer digital cadastrada abre o cofre. Por isso duas travas: cadastrar uma digital nova invalida
+a chave (o app volta a pedir a senha mestra), e **ativar a biometria pede a senha mestra**. Sem a
+segunda, quem pegasse o celular com o cofre aberto e soubesse o PIN do aparelho cadastraria a
+própria digital, religaria a biometria e passaria a abrir o cofre quando quisesse.
+
+O pedido de biometria exige um toque de confirmação. Com a digital, o toque já é o gesto. Num
+aparelho com reconhecimento de rosto de classe forte, isso impede o cofre de abrir só porque você
+olhou para a tela.
 
 A chave vai para o **StrongBox**, o chip de segurança dedicado (como o Knox Vault dos Galaxy), quando
 o aparelho anuncia que tem um. Se o chip falhar ao criar ou ao usar a chave, o app refaz no **TEE**,
@@ -110,6 +151,16 @@ app pede a senha mestra.
 
 - O cofre tranca sozinho ao ficar em segundo plano (1 minuto por padrão) e na hora quando a tela
   apaga. Trancar zera a chave em memória e desmonta todas as telas com dados.
+- Do instante em que o app sai da frente até a decisão de trancar, o conteúdo do cofre fica
+  coberto: não é desenhado, não recebe toque e não aparece para leitores de tela. Quem volta dentro
+  do prazo retoma de onde parou; quem volta depois só vê a tela de desbloqueio. Ao trancar, a tela do
+  cofre some no primeiro quadro, sem esmaecer.
+- Um pedido de trancar que chega no meio de uma abertura (a tela apagando enquanto a chave é
+  derivada, ou com o pedido de digital aberto) vale: o cofre continua trancado.
+- Depois de 4 senhas erradas, cada novo erro impõe uma espera. A espera é conferida na mesma
+  gravação em disco que conta a tentativa, então fechar o app, reiniciar o aparelho ou mudar a hora
+  não a encurta. A mesma contagem vale para a tela de desbloqueio, para a troca de senha mestra e
+  para os ajustes que pedem a senha mestra; nesses dois últimos, estourar o limite tranca o cofre.
 - O pedido de trancar ao apagar a tela não pode ser cancelado por outro evento. Na 1.0.0 ele dividia
   uma variável com o temporizador do segundo plano, e uma operação longa do cofre podia deixá-lo
   aberto com a tela apagada.
@@ -139,11 +190,21 @@ app fale com os receptores dele. Ela não dá acesso a nada do aparelho.
 
 ### Outras proteções
 
-- Capturas de tela e a prévia na lista de apps recentes são bloqueadas (ajustável).
+- Capturas de tela são bloqueadas. Dá para liberar nos Ajustes, com a senha mestra. A prévia na
+  lista de apps recentes fica escondida em qualquer caso a partir do Android 13; no Android 12, que
+  não tem essa opção separada, ela segue o bloqueio de capturas.
+- O teclado é avisado para não aprender nada do que é digitado no app (a marca "sem aprendizado
+  personalizado"): nome dos itens, usuário, anotações, busca e a palavra do gerador. Respeitar o
+  aviso depende do teclado; os principais respeitam.
+- Campos de senha não têm histórico de "desfazer". Um campo de texto comum guarda cada edição para
+  o atalho Ctrl+Z, e apagar o texto é só mais uma edição: até a 1.1.0, desfazer no campo vazio da
+  tela de desbloqueio devolvia a senha mestra digitada da última vez.
+- Uma senha revelada volta a ficar oculta sozinha em 30 segundos e vai marcada como dado sensível
+  (do Android 14 em diante, um texto assim só é entregue a ferramentas de acessibilidade de verdade).
 - O app fica fora do preenchimento automático e da captura de conteúdo do Android, e fora do backup
   automático do Google (`allowBackup` desligado). O backup do Sigilo é só o arquivo descrito abaixo.
-- Campos de senha entregam bolinhas, e não o texto, aos serviços de acessibilidade enquanto estão
-  ocultos.
+- Campos de senha entregam bolinhas, e não o texto, aos serviços de acessibilidade e ao
+  preenchimento automático do Android enquanto estão ocultos.
 - O gerador usa a fonte de aleatoriedade criptográfica do sistema (`SecureRandom`).
 
 ## Backup
@@ -154,7 +215,9 @@ O app tem três caminhos, todos em **Ajustes**:
 - **Backup automático.** Você escolhe um arquivo de destino uma vez, pelo seletor de arquivos do
   Android, e o app guarda a permissão de gravar nele. A cada mudança no cofre, depois de cerca de 2
   segundos sem novas mudanças, o app regrava o arquivo. O app não ganha acesso à internet com isso:
-  se o destino estiver numa pasta do Google Drive, quem envia para a nuvem é o app do Drive.
+  se o destino estiver numa pasta do Google Drive, quem envia para a nuvem é o app do Drive. Ligar o
+  backup automático (ou trocar o destino) pede a senha mestra: daí em diante o cofre, cifrado, sai
+  do aparelho sozinho, e ninguém além do dono deve decidir para onde.
 - **Salvar uma cópia agora.** Exportação manual, com a mesma conferência.
 - **Enviar para outro aparelho.** O app faz uma cópia temporária na pasta de cache dele e entrega
   ao compartilhamento do Android com permissão **só de leitura, só daquele arquivo e só para quem
@@ -164,8 +227,15 @@ O app tem três caminhos, todos em **Ajustes**:
 Limites do backup automático, ditos com franqueza:
 
 - Cada gravação é lida de volta e comparada byte a byte, e só então conta como backup. Se o provedor
-  do destino não deixa reler, a gravação vale sem essa conferência. Se a releitura responde que o
-  arquivo não existe, a gravação conta como falha.
+  do destino se recusa a abrir o arquivo para leitura, a gravação vale sem essa conferência. Se a
+  releitura responde que o arquivo não existe, ou cai no meio, a gravação conta como falha.
+- O destino pertence a outro app, que pode falhar de qualquer jeito. Toda chamada a ele tem limite
+  de tempo, e qualquer erro vira falha registrada e avisada: o backup automático não para em
+  silêncio.
+- Ao abrir o app e em **Tentar de novo**, o destino é relido mesmo sem mudança no cofre. Se o
+  arquivo sumiu ou foi alterado por fora, o app tenta regravá-lo e, não conseguindo, avisa. Se não
+  der para ler agora (sem rede, por exemplo), nada muda: regravar às cegas poria em risco um backup
+  que pode estar bom.
 - A gravação substitui o arquivo no lugar, sem versão anterior. Se ela falhar no meio, o destino pode
   ficar com um arquivo incompleto até a próxima tentativa. O app registra a falha e a tela inicial
   avisa, mas até lá a cópia de fora não serve. A tentativa seguinte acontece na próxima mudança no
@@ -192,7 +262,61 @@ qualquer backup:
 - nada é restaurado sem a senha mestra do próprio arquivo, e um arquivo que não é do Sigilo, está
   corrompido ou é de uma versão mais nova só gera uma mensagem de erro;
 - se o aparelho já tem um cofre, o arquivo é ignorado e o app explica por quê. Restaurar nunca
-  sobrescreve um cofre existente.
+  sobrescreve um cofre existente;
+- do arquivo só se aproveita o conteúdo. O cofre gravado no aparelho nasce com sal, custo de
+  derivação e chave do cofre próprios, como um cofre novo; a senha mestra continua sendo a do
+  backup. Um arquivo fabricado não consegue deixar o cofre com o custo de derivação mínimo nem com
+  uma chave que outra pessoa conhece;
+- o conteúdo é conferido antes de ser gravado: um item sem identificador, sem nome, sem senha ou
+  com validade fora da faixa (coisas que o app nunca grava) faz o arquivo inteiro ser recusado;
+- uma senha digitada em outro passo do primeiro acesso é apagada quando um arquivo chega.
+
+O cofre que já está no aparelho nunca é recusado por conteúdo: deixar o dono sem acesso seria pior
+que qualquer valor estranho, e as telas e os cálculos aguentam esses valores.
+
+## De onde vem o que entra no app
+
+Um cofre também pode ser atacado por dentro: por uma biblioteca adulterada, por uma ferramenta de
+build trocada ou por um APK que não é o que o projeto publicou.
+
+- **Dependências conferidas.** O arquivo `gradle/verification-metadata.xml` lista o SHA-256 (a
+  "impressão digital" do conteúdo) de cada biblioteca e plugin que o build usa. O Gradle recusa
+  qualquer artefato que não esteja na lista ou que não confira. Só entram versões estáveis, de dois
+  repositórios (Google e Maven Central), e um teste barra versões alfa, beta ou RC.
+- **Ferramenta de build conferida.** O `gradle-wrapper.jar` é o oficial da versão em uso, e o CI
+  confere isso a cada execução.
+- **CI.** As actions do GitHub são fixadas pelo commit, não por uma etiqueta que pode ser movida, e
+  rodam só com permissão de leitura. Um passo lê as permissões do APK de release já compilado e
+  reprova qualquer uma além das duas do app: é o que impede `INTERNET` de entrar por uma biblioteca.
+- **APK publicado.** O APK é montado e assinado na máquina do mantenedor, com uma chave que não fica
+  no repositório. A página de cada release traz o SHA-256 do arquivo e a impressão digital do
+  certificado, que é a mesma desde a 1.0.0. A partir da 1.2.0 a assinatura usa o esquema v3 do
+  Android, que permite trocar a chave no futuro sem desinstalar o app.
+- **Sem segredos no repositório.** O histórico inteiro foi varrido (gitleaks e trufflehog) e não há
+  chave, senha nem token. A varredura de segredos do GitHub está ligada.
+
+O que isso não cobre: o APK não é reproduzível byte a byte (o README explica por quê), então conferir
+o SHA-256 publicado prova que você baixou o arquivo da release, não que ele saiu daquele código. E o
+Robolectric, usado só nos testes, baixa a imagem do Android por fora dessa conferência.
+
+## Riscos conhecidos e aceitos
+
+A auditoria de 29/11/2026 (registro em [AUDITORIA.md](AUDITORIA.md)) deixou estes pontos sem
+correção, de propósito:
+
+- **O AES-GCM não "se compromete" com a chave.** Dá para fabricar um arquivo cuja chave embrulhada
+  abre com até três senhas diferentes. Não há como explorar isso aqui (o campo tem tamanho fixo, cada
+  palpite custa uma derivação Argon2id e o app não tem rede para responder a ninguém), e corrigir
+  exige uma versão nova do formato do arquivo. Fica para quando o formato mudar por outro motivo.
+- **O custo de derivação de um cofre existente não sobe sozinho.** Todos os cofres criados até hoje
+  usam o custo padrão (64 MiB, 3 iterações). Se o padrão subir numa versão futura, será preciso
+  regravar a chave embrulhada na abertura.
+- **O backup automático substitui o arquivo no lugar.** O seletor do Android dá permissão para um
+  arquivo só, então não há como manter a versão anterior ao lado. Uma gravação que falha no meio
+  deixa o destino incompleto até a próxima tentativa, e o app avisa.
+- **O medidor de força pode demorar segundos** com senhas longas feitas quase só de números e
+  símbolos que imitam letras. Ele roda fora da tela, não trava o app, e as senhas do próprio gerador
+  não caem nesse caso.
 
 ## Sobre a medida de força
 
@@ -219,7 +343,8 @@ em qualquer lugar (computador, pendrive, uma pasta que o app do seu provedor sin
 
 Tudo foi validado em emulador (Android 16) e nos testes automatizados. A atualização também: a
 1.0.0 foi instalada do zero, ganhou um cofre com histórico e biometria, e a 1.1.0 foi instalada por
-cima. O cofre abriu com a digital e com a senha mestra, com o histórico intacto.
+cima. O cofre abriu com a digital e com a senha mestra, com o histórico intacto. A 1.2.0 passou pelo
+mesmo teste sobre a 1.1.0 publicada.
 
 No aparelho real, ainda falta conferir três coisas:
 
