@@ -3,9 +3,11 @@ package io.github.danielfreitasdev.sigilo.core.vault
 import io.github.danielfreitasdev.sigilo.core.crypto.InvalidVaultFileException
 import io.github.danielfreitasdev.sigilo.core.model.VaultContent
 import io.github.danielfreitasdev.sigilo.core.model.VaultEntry
+import java.lang.management.ManagementFactory
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
 import org.junit.Test
 
 class VaultContentCodecTest {
@@ -43,5 +45,30 @@ class VaultContentCodecTest {
         val error = assertFailsWith<InvalidVaultFileException> { VaultContentCodec.decode(payload, ContentOrigin.IMPORTED) }
 
         assertTrue("Senha-secreta" !in error.message.orEmpty(), error.message)
+    }
+
+    private fun allocatedBy(block: () -> Unit): Long {
+        val threads = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+        val before = threads.getThreadAllocatedBytes(Thread.currentThread().threadId())
+        block()
+        return threads.getThreadAllocatedBytes(Thread.currentThread().threadId()) - before
+    }
+
+    @Test
+    fun `conteudo de fora cheio de lixo e lido sem gastar memoria com o lixo`() {
+        // Um campo que o cofre não conhece, com milhões de elementos: 8 MiB de arquivo.
+        val json = """{"schemaVersion":1,"lixo":[${"0,".repeat(4 * 1024 * 1024)}0],"entries":[]}"""
+        val size = json.length.toLong()
+
+        // Controle: montar a árvore genérica do JSON, como a leitura fazia antes, custa dezenas de
+        // vezes o tamanho do arquivo. Com 16 MiB (o limite da restauração) isso esgotava a memória.
+        val tree = allocatedBy { Json.parseToJsonElement(json) }
+        assertTrue(tree > 10 * size, "a árvore alocou ${tree / size}x o arquivo")
+
+        var entries = -1
+        val direct = allocatedBy { entries = VaultContentCodec.decode(json.toByteArray(), ContentOrigin.IMPORTED).entries.size }
+
+        assertEquals(0, entries)
+        assertTrue(direct < 6 * size, "a leitura alocou ${direct / size}x o arquivo")
     }
 }

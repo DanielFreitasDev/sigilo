@@ -3,10 +3,8 @@ package io.github.danielfreitasdev.sigilo.core.vault
 import io.github.danielfreitasdev.sigilo.core.crypto.InvalidVaultFileException
 import io.github.danielfreitasdev.sigilo.core.crypto.UnsupportedVaultVersionException
 import io.github.danielfreitasdev.sigilo.core.model.VaultContent
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
 
 /** De onde veio o conteúdo: do cofre deste aparelho ou de um arquivo de fora (restauração). */
 internal enum class ContentOrigin { LOCAL, IMPORTED }
@@ -17,6 +15,10 @@ internal object VaultContentCodec {
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
+
+    /** Só a versão do conteúdo, para conferi-la antes de ler o resto. */
+    @Serializable
+    private class VersionProbe(val schemaVersion: Int = VaultContent.SCHEMA_VERSION)
 
     /** Os bytes em claro do conteúdo. Quem chama os zera depois de cifrar. */
     fun encode(content: VaultContent): ByteArray = json.encodeToString(VaultContent.serializer(), content).toByteArray(Charsets.UTF_8)
@@ -39,17 +41,15 @@ internal object VaultContentCodec {
         val content = try {
             val text = payload.toString(Charsets.UTF_8)
             payload.fill(0)
-            val tree = json.parseToJsonElement(text) as? JsonObject
-                ?: throw InvalidVaultFileException("conteúdo ilegível: não é um objeto")
-            val version = when (val field = tree["schemaVersion"]) {
-                null -> VaultContent.SCHEMA_VERSION
-                is JsonPrimitive -> field.intOrNull ?: throw InvalidVaultFileException("versão do conteúdo inválida")
-                else -> throw InvalidVaultFileException("versão do conteúdo inválida")
-            }
+            // Duas leituras do texto, direto para os tipos do cofre, sem montar antes a árvore
+            // genérica do JSON: o que o cofre não conhece é pulado sem ocupar memória. Com a árvore,
+            // um arquivo de fora cheio de lixo (16 MiB de listas vazias, por exemplo) esgotava a
+            // memória antes mesmo de a versão ser conferida.
+            val version = json.decodeFromString(VersionProbe.serializer(), text).schemaVersion
             if (version > VaultContent.SCHEMA_VERSION) {
                 throw UnsupportedVaultVersionException("versão do conteúdo mais nova: $version")
             }
-            json.decodeFromJsonElement(VaultContent.serializer(), tree)
+            json.decodeFromString(VaultContent.serializer(), text)
         } catch (e: IllegalArgumentException) {
             // Inclui a SerializationException: JSON malformado ou campo com tipo inesperado. Só o nome
             // da classe sobe: a mensagem original pode trazer trechos do conteúdo decifrado.
