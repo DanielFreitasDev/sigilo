@@ -12,20 +12,31 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# As actions ficam fixadas pelo SHA completo do commit (uma tag pode ser movida para outro código).
+# O Dependabot (.github/dependabot.yml) propõe as atualizações e mantém o comentário com a versão.
 jobs:
   verificar:
     name: Formatação, testes, lint e build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '25'
 
-      - uses: gradle/actions/setup-gradle@v4
+      # Valida o gradle-wrapper.jar contra a lista de checksums oficiais do Gradle (já é o padrão da
+      # action; fica explícito para que ninguém o desligue sem perceber). `cache-provider: basic` usa
+      # o cache aberto do GitHub em vez do componente comercial `gradle-actions-caching`, que a versão
+      # atual da action baixaria e executaria no executor.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          validate-wrappers: true
+          cache-provider: basic
 
       # A plataforma 37.2 pode não vir na imagem do executor.
       - name: Instalar a plataforma Android 37.2
@@ -40,9 +51,43 @@ jobs:
       - name: Montar o build de release
         run: ./gradlew :app:assembleRelease
 
+      # O app não pode ganhar permissão sem uma razão registrada em docs/SEGURANCA.md, e nunca INTERNET.
+      # Lê o manifesto do APK já compilado (depois do merge das bibliotecas), não o do código-fonte.
+      - name: Conferir as permissões do APK de release
+        run: |
+          set -euo pipefail
+          apk=$(find app/build/outputs/apk/release -name '*.apk' | sort | head -n 1)
+          aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort -V | tail -n 1)
+          echo "APK: $apk"
+          echo "aapt2: $aapt2"
+          "$aapt2" dump permissions "$apk" | tee permissoes.txt
+          # Linhas "uses-permission...: name='X'" (pedidas) e "permission: X" (declaradas).
+          pedidas=$(sed -n -E "s/^uses-permission[a-z0-9-]*: name='([^']+)'.*/\1/p; s/^permission: (.+)$/\1/p" permissoes.txt | sort -u)
+          if [ -z "$pedidas" ]; then
+            echo "::error::Nenhuma permissão lida do APK; a conferência não funcionou."
+            exit 1
+          fi
+          ruim=0
+          while IFS= read -r p; do
+            case "$p" in
+              android.permission.USE_BIOMETRIC | android.permission.HIDE_OVERLAY_WINDOWS) ;;
+              # Criada pelo AndroidX para receivers dinâmicos; é interna do app (nome = pacote + sufixo).
+              *.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION) ;;
+              *)
+                echo "::error::Permissão não autorizada no APK de release: $p"
+                ruim=1
+                ;;
+            esac
+          done <<< "$pedidas"
+          if grep -q "android.permission.INTERNET" permissoes.txt; then
+            echo "::error::O APK pede INTERNET."
+            ruim=1
+          fi
+          exit "$ruim"
+
       - name: Guardar relatórios em caso de falha
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: relatorios
           path: |
