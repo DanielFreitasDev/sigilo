@@ -44,6 +44,7 @@ Leia as entradas relacionadas à tarefa. Os detalhes ficam em `docs/learning/`.
 - [Nota de força derivada do tempo de quebra](docs/learning/decision-nota-de-forca.md) — o score do zxcvbn chamava de "Excelente" uma senha que cai em 11 dias.
 - [Ajuste que abre uma porta para depois pede a senha mestra](docs/learning/decision-porta-aberta-pede-senha-mestra.md) — biometria, capturas e toda saída do cofre do app; fechar uma porta não pede nada.
 - [Arquivo de fora só contribui com conteúdo conferido](docs/learning/decision-arquivo-de-fora-so-contribui-conteudo.md) — a restauração gera cabeçalho e chave novos; o cofre local nunca é recusado por conteúdo.
+- [Revisão independente até uma rodada sem defeito de produção](docs/learning/decision-revisar-ate-a-rodada-sem-defeito.md) — cinco rodadas seguidas acharam defeito na correção da anterior; o critério de parada é a rodada limpa.
 
 ## Abordagens que NÃO funcionaram
 
