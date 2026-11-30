@@ -134,7 +134,7 @@ class SettingsRepositoryTest {
     }
 
     @Test
-    fun `perdoar uma tentativa tira so ela da contagem e mantem a espera das anteriores`() = runTest {
+    fun `perdoar uma tentativa tira so ela da contagem e nao recomeca a espera ja cumprida`() = runTest {
         val settings = repository()
         repeat(5) { assertTrue(settings.recordUnlockAttempt(elapsedNow = 1_000, bootCount = 1)) }
         assertTrue(settings.recordUnlockAttempt(elapsedNow = 40_000, bootCount = 1))
@@ -144,8 +144,11 @@ class SettingsRepositoryTest {
 
         val after = settings.current()
         assertEquals(5, after.failedUnlockAttempts)
-        // Volta a espera do quinto erro (30 s), e não a do sexto (1 min); nem some.
-        assertEquals(30_000, after.blockRemainingMillis(elapsedNow = 40_000, bootCount = 1))
+        // A espera do quinto erro já tinha sido cumprida quando a sexta tentativa foi aceita: perdoada
+        // a sexta, não há espera a cumprir. E a próxima tentativa volta a ser a sexta (1 min).
+        assertEquals(0, after.blockRemainingMillis(elapsedNow = 40_000, bootCount = 1))
+        assertTrue(settings.recordUnlockAttempt(elapsedNow = 40_000, bootCount = 1))
+        assertEquals(60_000, settings.current().blockRemainingMillis(elapsedNow = 40_000, bootCount = 1))
     }
 
     @Test

@@ -28,6 +28,7 @@ import io.github.danielfreitasdev.sigilo.testing.runOnMainLooper
 import io.github.danielfreitasdev.sigilo.ui.settings.ConfirmMasterPasswordViewModel
 import io.github.danielfreitasdev.sigilo.ui.settings.MasterPasswordViewModel
 import io.github.danielfreitasdev.sigilo.ui.settings.ProtectedAction
+import java.io.IOException
 import java.nio.file.Files
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -138,7 +139,21 @@ class UnlockLockoutTest {
 
         fun release() = gate?.complete(Unit)
 
+        /** Quantas gravações ainda dão certo antes de o armazenamento passar a falhar; `null` = todas. */
+        @Volatile var writesLeft: Int? = null
+
+        /** Só a próxima gravação falha. */
+        @Volatile var failNextWrite = false
+
         override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+            if (failNextWrite) {
+                failNextWrite = false
+                throw IOException("armazenamento falhou (teste)")
+            }
+            writesLeft?.let { left ->
+                if (left <= 0) throw IOException("armazenamento falhou (teste)")
+                writesLeft = left - 1
+            }
             val result = real.updateData(transform)
             gate?.let { held ->
                 written.complete(Unit)
@@ -219,6 +234,54 @@ class UnlockLockoutTest {
         assertEquals(UnlockError.Storage, viewModel.error)
         // Nem 3 (a senha não chegou a ser testada) nem 0 (os dois erros de antes continuam valendo).
         assertEquals(2, attempts())
+    }
+
+    @Test
+    fun `falha ao contar a tentativa nao perdoa um erro anterior`() {
+        runOnMainLooper {
+            vault.create(master.toCharArray())
+            vault.lock()
+            repeat(2) { assertTrue(settings.recordUnlockAttempt(clock.elapsed, clock.boot)) }
+        }
+        val viewModel = unlockViewModel()
+        pumpUntil("as preferências") { viewModel.settingsLoaded }
+        viewModel.password.setTextAndPlaceCursorAtEnd("um palpite qualquer")
+        // As preferências falham justamente ao contar: a tentativa nem entra na contagem.
+        store.failNextWrite = true
+
+        viewModel.unlockWithPassword()
+        pumpUntil("a tentativa terminar") { !viewModel.busy }
+        settle()
+
+        assertEquals(UnlockError.Storage, viewModel.error)
+        assertIs<VaultState.Locked>(vault.state.value)
+        assertEquals(2, attempts(), "perdoou uma tentativa que não tinha sido contada")
+    }
+
+    @Test
+    fun `se o perdao tambem falha ao gravar a tela mostra o erro e a tentativa fica contada`() {
+        runOnMainLooper {
+            vault.create(master.toCharArray())
+            vault.lock()
+            repeat(2) { assertTrue(settings.recordUnlockAttempt(clock.elapsed, clock.boot)) }
+        }
+        val file = folder.root.toPath().resolve("cofre").resolve("vault.sgl")
+        Files.delete(file)
+        Files.createDirectory(file)
+        val viewModel = unlockViewModel()
+        pumpUntil("as preferências") { viewModel.settingsLoaded }
+        viewModel.password.setTextAndPlaceCursorAtEnd("um palpite qualquer")
+        // Contar a tentativa ainda dá certo; daí em diante as preferências também falham.
+        store.writesLeft = 1
+
+        viewModel.unlockWithPassword()
+        pumpUntil("a tentativa terminar") { !viewModel.busy }
+        settle()
+        store.writesLeft = null
+
+        // Nenhuma exceção escapou (ela derrubaria o app na tela de desbloqueio), e contada é o lado seguro.
+        assertEquals(UnlockError.Storage, viewModel.error)
+        assertEquals(3, attempts())
     }
 
     @Test
