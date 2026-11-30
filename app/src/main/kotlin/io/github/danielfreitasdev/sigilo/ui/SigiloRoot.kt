@@ -97,9 +97,17 @@ fun SigiloRoot(container: AppContainer) {
             ) { current ->
                 when (current) {
                     Stage.LOADING -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+
                     Stage.ONBOARDING -> OnboardingScreen()
+
                     Stage.LOCKED -> UnlockScreen()
-                    Stage.OPEN -> CompositionLocalProvider(LocalViewModelStoreOwner provides openVault) { OpenVault(concealed) }
+
+                    // A tela do cofre continua montada por um quadro depois de trancar, enquanto sai
+                    // de cena. Nesse quadro ela também conta como coberta: senão um diálogo ou uma
+                    // folha aberta voltaria a existir, já com o cofre trancado.
+                    Stage.OPEN -> CompositionLocalProvider(LocalViewModelStoreOwner provides openVault) {
+                        OpenVault(concealed || stage != Stage.OPEN)
+                    }
                 }
             }
         }

@@ -166,4 +166,59 @@ class ConcealOnBackgroundTest : SuggestionsTestBase() {
         waitFor("Desbloquear")
         assertTrue(seen.none { "Senha-do-banco#1" in it || "maria" in it }, seen.distinct().toString())
     }
+
+    // A tela do cofre continua montada por um quadro depois de trancar. Nesse quadro, um diálogo ou
+    // uma folha aberta não pode voltar a existir.
+
+    /** Volta ao app depois do prazo e devolve o que [sample] viu a cada quadro até a tela de desbloqueio. */
+    private fun <T> framesWhileLockingOnReturn(sample: () -> T): List<T> {
+        container.autoLocker.onAppBackgrounded()
+        rule.waitForIdle()
+        monotonic.elapsed += 61_000
+        val seen = mutableListOf<T>()
+        container.autoLocker.onAppForegrounded()
+        rule.mainClock.autoAdvance = false
+        repeat(40) {
+            rule.mainClock.advanceTimeByFrame()
+            seen += sample()
+        }
+        rule.mainClock.autoAdvance = true
+        waitFor("Desbloquear")
+        assertEquals(VaultState.Locked, container.vault.state.value)
+        return seen
+    }
+
+    @Test
+    fun `ao trancar na volta depois do prazo a folha de sugestoes nao reaparece em nenhum quadro`() {
+        openVaultWith()
+        launch()
+        waitFor("Seu cofre está vazio")
+        rule.onNodeWithText("Cadastrar senha").performClick()
+        waitFor("Validade da senha")
+        rule.onNodeWithText("Nome").performTextInput("Sistema")
+        rule.onNodeWithText("Sugerir uma senha").performScrollTo().performClick()
+        waitFor("Dificuldade")
+        awaitSuggestions(use)
+
+        val seen = framesWhileLockingOnReturn { suggestedPasswords(use) }
+
+        assertTrue(seen.all { it.isEmpty() }, "senhas sugeridas à vista ao trancar: ${seen.filter { it.isNotEmpty() }.distinct()}")
+    }
+
+    @Test
+    fun `ao trancar na volta depois do prazo o dialogo da senha mestra nao reaparece em nenhum quadro`() {
+        runOnMainLooper { container.settings.setBlockScreenshots(true) }
+        openVaultWith()
+        launch()
+        waitFor("Seu cofre está vazio")
+        rule.onNodeWithText("Ajustes").performClick()
+        waitFor("Aparência")
+        rule.onNodeWithText("Bloquear capturas de tela").performScrollTo().performClick()
+        waitFor("Confirme a senha mestra")
+        rule.onNodeWithText("Senha mestra").performTextInput(master)
+
+        val seen = framesWhileLockingOnReturn { isShown("Confirme a senha mestra") }
+
+        assertTrue(seen.none { it }, "o diálogo da senha mestra reapareceu ao trancar")
+    }
 }
