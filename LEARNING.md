@@ -36,6 +36,7 @@ Leia as entradas relacionadas à tarefa. Os detalhes ficam em `docs/learning/`.
 - [Provedor de documentos falha de jeitos fora do contrato](docs/learning/gotcha-provedor-de-documentos-falha-de-qualquer-jeito.md) — toda chamada ao destino do backup tem limite e vira falha avisada; "não li" não é "está diferente".
 - [Compose não avisa o teclado para não aprender](docs/learning/gotcha-teclado-aprende-campos-comuns.md) — a marca entra na raiz, por `PrivateKeyboard`; campo de diálogo se confere no emulador.
 - [Arquivo de verificação de dependências sai incompleto com o cache aquecido](docs/learning/gotcha-verificacao-de-dependencias.md) — gere com `GRADLE_USER_HOME` vazio e todas as tarefas do CI.
+- [CI falha com 429 do Maven Central ao baixar dependência](docs/learning/gotcha-ci-429-do-maven-central.md) — limite do repositório sobre o executor do GitHub; rode de novo o job, sem mexer no build.
 
 ## Decisões de arquitetura
 - [Uma cor de marca só, o jade](docs/learning/decision-uma-cor-de-marca.md) — âmbar e vermelho só para atenção e perigo; o dono rejeitou as cores demais da 1.0.0.
