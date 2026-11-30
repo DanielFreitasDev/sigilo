@@ -1,5 +1,7 @@
 package io.github.danielfreitasdev.sigilo.ui
 
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -73,6 +75,11 @@ class SettingsUiTest : ScreenTestBase() {
 
     private fun confirmWith(password: String) {
         waitFor("Confirme a senha mestra")
+        // Depois de uma tentativa, o campo fica desabilitado até a conferência da senha terminar. O
+        // contador de tentativas é gravado antes disso, então não serve de sinal para digitar de novo.
+        awaitUntil(what = "o campo da senha aceitar texto") {
+            rule.onAllNodes(hasText("Senha mestra") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
         rule.onNodeWithText("Senha mestra").performTextInput(password)
         rule.onNodeWithText("Confirmar").performClick()
     }
@@ -174,13 +181,11 @@ class SettingsUiTest : ScreenTestBase() {
         rule.onNodeWithText("Bloquear capturas de tela").performScrollTo().performClick()
         waitFor("Confirme a senha mestra")
         assertTrue(settings.blockScreenshots)
-        rule.onNodeWithText("Senha mestra").performTextInput("nao-e-a-senha-mestra-00")
-        rule.onNodeWithText("Confirmar").performClick()
+        confirmWith("nao-e-a-senha-mestra-00")
         waitFor("Senha mestra incorreta.")
         assertTrue(settings.blockScreenshots)
 
-        rule.onNodeWithText("Senha mestra").performTextInput(master)
-        rule.onNodeWithText("Confirmar").performClick()
+        confirmWith(master)
 
         awaitUntil { !settings.blockScreenshots }
         assertEquals(0, settings.failedUnlockAttempts)
