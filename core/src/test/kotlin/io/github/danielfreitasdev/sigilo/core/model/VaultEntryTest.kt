@@ -81,6 +81,18 @@ class VaultEntryTest {
     }
 
     @Test
+    fun `texto bem formado nao muda e surrogate solto vira o caractere de substituicao`() {
+        val emoji = "\uD83D\uDE00"
+        for (intact in listOf("", "Senha#1", "ação", "a${emoji}b", "\uFFFD", emoji + emoji)) assertEquals(intact, intact.wellFormed())
+
+        assertEquals("a\uFFFD", "a\uD83D".wellFormed())
+        assertEquals("\uFFFDb", "\uDE00b".wellFormed())
+        assertEquals("\uFFFD\uFFFD", "\uDE00\uD83D".wellFormed())
+        assertEquals("\uFFFD$emoji", "\uD83D$emoji".wellFormed())
+        assertEquals("$emoji\uFFFD", "$emoji\uDE00".wellFormed())
+    }
+
+    @Test
     fun `trocar a senha manda a anterior para o topo do historico e reinicia o prazo`() {
         val later = created + DAYS.toMillis(58)
         val muchLater = later + DAYS.toMillis(60)

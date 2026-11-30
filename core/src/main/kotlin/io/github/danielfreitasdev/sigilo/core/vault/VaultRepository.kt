@@ -14,6 +14,7 @@ import io.github.danielfreitasdev.sigilo.core.crypto.WrongPasswordException
 import io.github.danielfreitasdev.sigilo.core.model.EntryDetails
 import io.github.danielfreitasdev.sigilo.core.model.VaultContent
 import io.github.danielfreitasdev.sigilo.core.model.VaultEntry
+import io.github.danielfreitasdev.sigilo.core.model.wellFormed
 import java.security.SecureRandom
 import java.time.Clock
 import java.util.UUID
@@ -183,11 +184,11 @@ class VaultRepository(
         val now = clock.millis()
         val entry = VaultEntry(
             id = UUID.randomUUID().toString(),
-            title = details.title.trim(),
-            username = details.username.trim(),
-            url = details.url.trim(),
-            notes = details.notes.trim(),
-            password = password,
+            title = details.title.stored(),
+            username = details.username.stored(),
+            url = details.url.stored(),
+            notes = details.notes.stored(),
+            password = password.wellFormed(),
             passwordSince = now,
             rotationDays = details.rotationDays,
             createdAt = now,
@@ -198,18 +199,21 @@ class VaultRepository(
 
     suspend fun updateDetails(id: String, details: EntryDetails): VaultEntry = mutateEntry(id) { entry ->
         entry.copy(
-            title = details.title.trim(),
-            username = details.username.trim(),
-            url = details.url.trim(),
-            notes = details.notes.trim(),
+            title = details.title.stored(),
+            username = details.username.stored(),
+            url = details.url.stored(),
+            notes = details.notes.stored(),
             rotationDays = details.rotationDays,
             updatedAt = clock.millis()
         )
     }
 
+    /** O texto de um campo como vai para o cofre: sem espaços nas pontas e gravável como está. */
+    private fun String.stored(): String = trim().wellFormed()
+
     /** Registra a troca de senha de um item; a anterior passa para o histórico. */
     suspend fun changePassword(id: String, newPassword: String): VaultEntry =
-        mutateEntry(id) { it.withNewPassword(newPassword, clock.millis()) }
+        mutateEntry(id) { it.withNewPassword(newPassword.wellFormed(), clock.millis()) }
 
     /** Remove um registro do histórico (ex.: senha salva por engano de digitação). */
     suspend fun deleteHistoryRecord(id: String, index: Int): VaultEntry = mutateEntry(id) { entry ->

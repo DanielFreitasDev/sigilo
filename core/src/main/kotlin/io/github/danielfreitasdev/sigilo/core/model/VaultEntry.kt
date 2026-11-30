@@ -144,3 +144,30 @@ data class EntryDetails(
         const val MAX_ROTATION_DAYS = 3650
     }
 }
+
+/**
+ * O mesmo texto, com cada surrogate solto trocado por U+FFFD (o caractere de substituição).
+ *
+ * Um surrogate solto é metade de um caractere que ocupa duas posições (um emoji, por exemplo),
+ * deixada para trás por um corte de tamanho ou por uma colagem. Ele não tem forma em UTF-8: ao
+ * gravar, virava "?" em silêncio, e o que o cofre guardava em disco deixava de ser o que estava na
+ * tela. Trocado antes de gravar, memória e disco ficam iguais, e a senha mestra já segue a mesma
+ * regra.
+ */
+fun String.wellFormed(): String {
+    if (indices.none { isLoneSurrogate(it) }) return this
+    return buildString(length) {
+        for (index in this@wellFormed.indices) append(if (this@wellFormed.isLoneSurrogate(index)) REPLACEMENT else this@wellFormed[index])
+    }
+}
+
+private const val REPLACEMENT = '\uFFFD'
+
+private fun String.isLoneSurrogate(index: Int): Boolean {
+    val char = this[index]
+    return when {
+        char.isHighSurrogate() -> index + 1 >= length || !this[index + 1].isLowSurrogate()
+        char.isLowSurrogate() -> index == 0 || !this[index - 1].isHighSurrogate()
+        else -> false
+    }
+}

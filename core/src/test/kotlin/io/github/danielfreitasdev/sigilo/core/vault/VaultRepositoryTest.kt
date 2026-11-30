@@ -1016,6 +1016,26 @@ class VaultRepositoryTest {
     }
 
     @Test
+    fun `texto com metade de um emoji e gravado como aparece na tela`() = scope.runTest {
+        // O campo corta o texto em 128 posições e pode partir um emoji ao meio. Essa metade não tem
+        // forma em UTF-8: antes, o disco guardava "?" e a tela continuava mostrando outra coisa.
+        val half = "\uD83D"
+        val repository = repository()
+        repository.create(master.toCharArray())
+
+        val added = repository.addEntry(EntryDetails("Banco$half", username = "maria$half", notes = "nota$half"), "Senha#1$half")
+        val changed = repository.changePassword(added.id, "Outra#2$half")
+
+        assertEquals("Banco\uFFFD", added.title)
+        assertEquals("Senha#1\uFFFD", added.password)
+        assertEquals("Outra#2\uFFFD", changed.password)
+        val reopened = repository()
+        assertEquals(UnlockResult.Success(), reopened.unlock(master.toCharArray()))
+        assertEquals(entries(repository), entries(reopened))
+        assertEquals(listOf("Senha#1\uFFFD"), entries(reopened).single().history.map { it.password })
+    }
+
+    @Test
     fun `nao sobra arquivo temporario depois de gravar`() = scope.runTest {
         val repository = repository()
         repository.create(master.toCharArray())
