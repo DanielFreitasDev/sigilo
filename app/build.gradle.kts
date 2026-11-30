@@ -38,6 +38,15 @@ android {
                 storePassword = keystoreProperties.getProperty("storePassword")
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
+                // Com minSdk 31 o AGP assina só com o esquema v3 (o v2 seria redundante: todo Android 9+
+                // verifica o v3 primeiro). O v3 deixa a porta aberta para trocar a chave no futuro com
+                // `apksigner rotate`; sem ele, perder a chave obriga a desinstalar o app e apagar o cofre.
+                // O v4 (assinatura em arquivo .idsig à parte, para instalação incremental pelo adb) não
+                // serve a um APK baixado: fica desligado.
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
+                enableV4Signing = false
             }
         }
     }
