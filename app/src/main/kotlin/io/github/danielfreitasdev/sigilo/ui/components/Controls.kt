@@ -40,6 +40,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.editableText
+import androidx.compose.ui.semantics.inputText
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
@@ -112,13 +113,23 @@ fun SecretField(
     // teclado físico, e apagar o texto é só mais uma edição: sem isto, a senha que o app acabou de
     // limpar voltava ao campo com um atalho de teclado.
     LaunchedEffect(state) { snapshotFlow { state.text }.collect { state.forgetEdits() } }
-    // O campo seguro do Compose mascara só o que é desenhado: para os serviços de acessibilidade
-    // ele entrega o texto original. Enquanto a senha está oculta na tela, entregamos bolinhas
-    // também a eles, para um serviço mal-intencionado não ler a senha que o olho não vê.
+    // O campo seguro do Compose mascara só o que é desenhado: na árvore que descreve a tela para
+    // outros programas ele deixa o texto original, em duas propriedades. Uma é a que os serviços de
+    // acessibilidade leem; a outra é a que o Compose repassa ao preenchimento automático do Android.
+    // Enquanto a senha está oculta na tela, as duas levam bolinhas, para ninguém ler por fora a
+    // senha que o olho não vê.
     val mask = if (visible) null else AnnotatedString("•".repeat(state.text.length))
+    val masked = if (mask == null) {
+        Modifier
+    } else {
+        Modifier.semantics {
+            editableText = mask
+            inputText = mask
+        }
+    }
     OutlinedSecureTextField(
         state = state,
-        modifier = modifier.fillMaxWidth().then(if (mask != null) Modifier.semantics { editableText = mask } else Modifier),
+        modifier = modifier.fillMaxWidth().then(masked),
         enabled = enabled,
         label = { Text(label) },
         isError = isError,
