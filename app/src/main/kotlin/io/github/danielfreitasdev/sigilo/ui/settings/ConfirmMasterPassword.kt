@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +27,7 @@ import io.github.danielfreitasdev.sigilo.data.MonotonicClock
 import io.github.danielfreitasdev.sigilo.data.SettingsRepository
 import io.github.danielfreitasdev.sigilo.security.AutoLocker
 import io.github.danielfreitasdev.sigilo.ui.components.SecretField
+import io.github.danielfreitasdev.sigilo.ui.components.SigiloAlertDialog
 import io.github.danielfreitasdev.sigilo.ui.components.secretChars
 import io.github.danielfreitasdev.sigilo.ui.components.wipe
 import kotlinx.coroutines.launch
@@ -115,7 +115,7 @@ class ConfirmMasterPasswordViewModel(
 @Composable
 fun ConfirmMasterPasswordDialog(viewModel: ConfirmMasterPasswordViewModel, onConfirmed: suspend (ProtectedAction) -> Unit) {
     val action = viewModel.pending ?: return
-    AlertDialog(
+    SigiloAlertDialog(
         onDismissRequest = viewModel::dismiss,
         // Por padrão, a janela de um diálogo não muda de tamanho quando o teclado sobe: com a fonte
         // do sistema ampliada, os botões ficavam atrás dele. Aqui a janela ocupa a tela inteira e o

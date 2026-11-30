@@ -30,7 +30,6 @@ import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -78,6 +77,7 @@ import io.github.danielfreitasdev.sigilo.ui.components.NavAction
 import io.github.danielfreitasdev.sigilo.ui.components.NavTab
 import io.github.danielfreitasdev.sigilo.ui.components.PrimaryButton
 import io.github.danielfreitasdev.sigilo.ui.components.QuietButton
+import io.github.danielfreitasdev.sigilo.ui.components.SigiloBottomSheet
 import io.github.danielfreitasdev.sigilo.ui.generator.GeneratorScreen
 import io.github.danielfreitasdev.sigilo.ui.settings.MasterPasswordScreen
 import io.github.danielfreitasdev.sigilo.ui.settings.SettingsScreen
@@ -318,7 +318,7 @@ private fun BiometricOffer() {
     val scope = rememberCoroutineScope()
     val dismiss: () -> Unit = { scope.launch { container.settings.setBiometricOfferPending(false) } }
 
-    ModalBottomSheet(onDismissRequest = dismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+    SigiloBottomSheet(onDismissRequest = dismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally

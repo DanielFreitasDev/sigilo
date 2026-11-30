@@ -22,7 +22,6 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
@@ -59,6 +58,7 @@ import io.github.danielfreitasdev.sigilo.ui.components.ScreenPadding
 import io.github.danielfreitasdev.sigilo.ui.components.ScreenTitle
 import io.github.danielfreitasdev.sigilo.ui.components.SecretField
 import io.github.danielfreitasdev.sigilo.ui.components.SectionLabel
+import io.github.danielfreitasdev.sigilo.ui.components.SigiloBottomSheet
 import io.github.danielfreitasdev.sigilo.ui.components.SigiloField
 import io.github.danielfreitasdev.sigilo.ui.components.StrengthMeter
 import io.github.danielfreitasdev.sigilo.ui.components.TonalButton
@@ -263,7 +263,7 @@ fun EntryEditorScreen(id: String?, onBack: () -> Unit, onSaved: (id: String) -> 
     if (showSuggestions && suggestions != null) {
         // Só "fechada" e "aberta por inteiro": o painel é comprido e não faz sentido parar no meio.
         val sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
-        ModalBottomSheet(
+        SigiloBottomSheet(
             onDismissRequest = { showSuggestions = false },
             sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surfaceContainer

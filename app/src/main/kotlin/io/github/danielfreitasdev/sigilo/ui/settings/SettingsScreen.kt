@@ -27,7 +27,6 @@ import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Screenshot
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.WifiOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -73,6 +72,7 @@ import io.github.danielfreitasdev.sigilo.ui.components.Segment
 import io.github.danielfreitasdev.sigilo.ui.components.SegmentGroup
 import io.github.danielfreitasdev.sigilo.ui.components.SegmentPosition
 import io.github.danielfreitasdev.sigilo.ui.components.SegmentedControl
+import io.github.danielfreitasdev.sigilo.ui.components.SigiloAlertDialog
 import io.github.danielfreitasdev.sigilo.ui.components.SigiloField
 import io.github.danielfreitasdev.sigilo.ui.components.TonalButton
 import java.time.Instant
@@ -284,7 +284,7 @@ fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
             onDismiss = { dialog = null }
         )
 
-        Choice.ABOUT -> AlertDialog(
+        Choice.ABOUT -> SigiloAlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.settings_about_title, BuildConfig.VERSION_NAME)) },
             text = { Text(stringResource(R.string.settings_about_text), style = MaterialTheme.typography.bodyMedium) },
@@ -450,7 +450,7 @@ private fun OptionsDialog(
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    SigiloAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -479,7 +479,7 @@ private fun OptionsDialog(
 @Composable
 private fun UsernameDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     val name = rememberTextFieldState(current)
-    AlertDialog(
+    SigiloAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.field_username)) },
         text = {

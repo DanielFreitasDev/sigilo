@@ -19,7 +19,6 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +70,7 @@ import io.github.danielfreitasdev.sigilo.ui.components.SectionLabel
 import io.github.danielfreitasdev.sigilo.ui.components.Segment
 import io.github.danielfreitasdev.sigilo.ui.components.SegmentGap
 import io.github.danielfreitasdev.sigilo.ui.components.SegmentPosition
+import io.github.danielfreitasdev.sigilo.ui.components.SigiloAlertDialog
 import io.github.danielfreitasdev.sigilo.ui.components.SigiloCard
 import io.github.danielfreitasdev.sigilo.ui.components.StrengthMeter
 import io.github.danielfreitasdev.sigilo.ui.components.expiredLabel
@@ -413,7 +413,7 @@ private fun HistoryRow(record: PasswordRecord, position: SegmentPosition, onCopy
 
 @Composable
 internal fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    SigiloAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },

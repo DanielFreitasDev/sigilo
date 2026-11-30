@@ -28,6 +28,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.danielfreitasdev.sigilo.AppContainer
 import io.github.danielfreitasdev.sigilo.AppNotice
 import io.github.danielfreitasdev.sigilo.core.vault.VaultState
+import io.github.danielfreitasdev.sigilo.ui.components.LocalConcealed
 import io.github.danielfreitasdev.sigilo.ui.components.PrivateKeyboard
 import io.github.danielfreitasdev.sigilo.ui.onboarding.OnboardingScreen
 import io.github.danielfreitasdev.sigilo.ui.unlock.UnlockScreen
@@ -108,11 +109,16 @@ fun SigiloRoot(container: AppContainer) {
 /**
  * O cofre aberto. Com [concealed], as telas continuam montadas (quem volta dentro do prazo retoma de
  * onde parou), mas ficam cobertas, fora do alcance do toque e fora da árvore dos leitores de tela.
+ * Diálogos e folhas, que são janelas à parte, somem até a cobertura sair.
  */
 @Composable
 private fun OpenVault(concealed: Boolean) {
     Box {
-        Box(if (concealed) Modifier.clearAndSetSemantics { } else Modifier) { MainScreen() }
+        Box(if (concealed) Modifier.clearAndSetSemantics { } else Modifier) {
+            // Diálogos e folhas são janelas à parte, que a cobertura abaixo não alcança: eles leem este
+            // valor e deixam de existir enquanto o cofre está coberto.
+            CompositionLocalProvider(LocalConcealed provides concealed) { MainScreen() }
+        }
         if (concealed) {
             Box(
                 Modifier
