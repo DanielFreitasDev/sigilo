@@ -47,6 +47,36 @@ class VaultContentCodecTest {
         assertTrue("Senha-secreta" !in error.message.orEmpty(), error.message)
     }
 
+    @Test
+    fun `os bytes em claro entregues para cifrar sao zerados depois de usados`() {
+        lateinit var seen: ByteArray
+        var hadContent = false
+
+        val result = VaultContentCodec.withEncoded(content) { plain ->
+            seen = plain
+            hadContent = "Senha#1" in plain.toString(Charsets.UTF_8)
+            plain.size
+        }
+
+        assertTrue(hadContent)
+        assertEquals(result, seen.size)
+        assertTrue(seen.all { it == 0.toByte() })
+    }
+
+    @Test
+    fun `os bytes em claro sao zerados mesmo quando cifrar falha`() {
+        lateinit var seen: ByteArray
+
+        assertFailsWith<IllegalStateException> {
+            VaultContentCodec.withEncoded(content) { plain ->
+                seen = plain
+                error("falha ao cifrar")
+            }
+        }
+
+        assertTrue(seen.all { it == 0.toByte() })
+    }
+
     private fun allocatedBy(block: () -> Unit): Long {
         val threads = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
         val before = threads.getThreadAllocatedBytes(Thread.currentThread().threadId())

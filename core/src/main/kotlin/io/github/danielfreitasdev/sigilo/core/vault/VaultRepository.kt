@@ -483,12 +483,6 @@ class VaultRepository(
     }
 
     /** O arquivo completo de [session]. Os bytes do conteúdo em claro são zerados assim que cifrados. */
-    private fun seal(session: Session): ByteArray {
-        val plain = VaultContentCodec.encode(session.content)
-        try {
-            return VaultFile.seal(session.header, session.vaultKey, plain, random)
-        } finally {
-            plain.fill(0)
-        }
-    }
+    private fun seal(session: Session): ByteArray =
+        VaultContentCodec.withEncoded(session.content) { plain -> VaultFile.seal(session.header, session.vaultKey, plain, random) }
 }
