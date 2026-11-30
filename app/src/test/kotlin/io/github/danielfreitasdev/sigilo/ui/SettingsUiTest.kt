@@ -1,5 +1,7 @@
 package io.github.danielfreitasdev.sigilo.ui
 
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onNodeWithText
@@ -87,6 +89,27 @@ class SettingsUiTest : ScreenTestBase() {
     private fun openSettingsWithBiometricsAvailable() {
         biometrics.availability = BiometricAvailability.AVAILABLE
         openSettings()
+    }
+
+    @Test
+    fun `o dialogo de confirmacao rola quando o conteudo nao cabe`() {
+        // Com a fonte do sistema em 200% e o teclado aberto, o texto e o campo passam da altura que
+        // sobra. Sem rolagem, os botões do diálogo ficavam atrás do teclado (visto no emulador).
+        runBlocking { container.settings.setBlockScreenshots(true) }
+        openVaultWith()
+        launch(fontScale = 2f)
+        waitFor("Seu cofre está vazio")
+        rule.onNodeWithText("Ajustes").performClick()
+        waitFor("Aparência")
+        rule.onNodeWithText("Bloquear capturas de tela").performScrollTo().performClick()
+        waitFor("Confirme a senha mestra")
+
+        val scrollable = rule.onAllNodes(hasScrollAction() and hasAnyDescendant(hasText("Senha mestra"))).fetchSemanticsNodes()
+
+        assertTrue(scrollable.isNotEmpty(), "o conteúdo do diálogo não rola")
+        rule.onNodeWithText("Senha mestra").performScrollTo().performTextInput(master)
+        rule.onNodeWithText("Confirmar").performClick()
+        awaitUntil(what = "as capturas serem liberadas") { !settings.blockScreenshots }
     }
 
     @Test

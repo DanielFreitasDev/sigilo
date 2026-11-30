@@ -2,7 +2,9 @@ package io.github.danielfreitasdev.sigilo.ui.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -115,7 +117,9 @@ fun ConfirmMasterPasswordDialog(viewModel: ConfirmMasterPasswordViewModel, onCon
         onDismissRequest = viewModel::dismiss,
         title = { Text(stringResource(R.string.confirm_master_title)) },
         text = {
-            Column {
+            // Com a fonte do sistema ampliada e o teclado aberto, o texto e o campo não cabem na
+            // janela: sem rolagem, os botões do diálogo ficavam atrás do teclado.
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     text = stringResource(
                         when (action) {
