@@ -53,8 +53,12 @@ debug-only test activity and fails for a reason unrelated to the code.
   use with `wipe()` (never `clearText()` alone: the undo history would keep the password). Read them
   with `secretChars()`.
 - A setting that opens a door for later (biometrics, allowing screenshots, automatic backup
-  destination) asks for the master password through `ConfirmMasterPasswordDialog`. Turning a
-  protection back on asks for nothing.
+  destination) and anything that takes the vault file out of the app (save a copy, send to another
+  device) asks for the master password through `ConfirmMasterPasswordDialog`. Turning a protection
+  back on asks for nothing.
+- Dialogs and bottom sheets are separate Android windows that the cover shown while the app is in
+  the background cannot reach. Use `SigiloAlertDialog` and `SigiloBottomSheet` (`ui/components/
+  Windows.kt`), never the Material ones directly; `OwnWindowsTest` enforces it.
 - A file from outside (restore, "open with") only contributes content, validated by
   `VaultContentCodec` with `ContentOrigin.IMPORTED`; the restored vault gets its own header and key.
   The vault already on the device is never rejected for its content.
@@ -73,6 +77,9 @@ debug-only test activity and fails for a reason unrelated to the code.
 - `core/src/test/resources/fixtures/vault-1.0.0.sgl` was written by 1.0.0 and proves old vaults still
   open. Never regenerate it.
 - Only stable dependency versions (no alpha, beta or RC), pinned in `gradle/libs.versions.toml`.
+- Third-party licence texts ship inside the APK from `app/src/main/assets/licenses/`. A new dependency
+  that is not Apache 2.0, or a new bundled font, needs its text there, a row in `LEIA-ME.md` and an
+  entry in `ThirdPartyLicensesTest`.
 - Lint runs with warnings as errors and the Kotlin compiler with `allWarningsAsErrors`.
 - Behaviour that needs a real Android (Keystore, native Argon2id, biometrics) is validated on an
   emulator; `docs/learning/reference-validacao-no-emulador.md` has the commands.

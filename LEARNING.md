@@ -27,6 +27,9 @@ Leia as entradas relacionadas à tarefa. Os detalhes ficam em `docs/learning/`.
 - [captureToImage de diálogo devolve a janela principal no Robolectric](docs/learning/gotcha-robolectric-captura-de-dialogo.md) — desenhe a view da própria janela num bitmap.
 - [APK de release não sai idêntico a cada build](docs/learning/gotcha-apk-de-release-varia.md) — o APK leva o hash do commit e o R8 alterna entre duas saídas equivalentes; não afirme "determinístico".
 - [Com o esquema v3 ligado, o APK sai sem o v2](docs/learning/gotcha-assinatura-v3-sem-v2.md) — esperado com `minSdk` 31; atualiza por cima de um APK v2 com o mesmo certificado.
+- [Diálogo e folha são janelas próprias do Android](docs/learning/gotcha-dialogo-e-janela-propria.md) — cobertura e recuo do teclado não os alcançam; use `SigiloAlertDialog` e `SigiloBottomSheet`.
+- [O Android dá à extensão .sgl o tipo de outro formato](docs/learning/gotcha-extensao-sgl-tem-tipo-proprio.md) — o filtro de "Abrir com" leva dois tipos; o gerenciador não manda "dados binários".
+- [Teste do componente não prova que a tela o usa](docs/learning/gotcha-teste-do-componente-nao-cobre-o-uso.md) — desfaça a correção e veja qual teste falha; se nenhum, o teste prova outra coisa.
 - [Tela padrão do Robolectric esconde botões](docs/learning/gotcha-robolectric-tela-pequena.md) — declare `qualifiers` de celular e role antes de clicar.
 - [waitUntil da regra de teste não faz o ViewModel andar](docs/learning/gotcha-waituntil-nao-adianta-o-looper.md) — condição que não consulta a árvore da tela não adianta o Looper; use `awaitUntil`.
 - [Provedor de documentos falha de jeitos fora do contrato](docs/learning/gotcha-provedor-de-documentos-falha-de-qualquer-jeito.md) — toda chamada ao destino do backup tem limite e vira falha avisada; "não li" não é "está diferente".
@@ -38,7 +41,7 @@ Leia as entradas relacionadas à tarefa. Os detalhes ficam em `docs/learning/`.
 - [A senha nova só é copiada depois de salva](docs/learning/decision-salvar-antes-de-copiar.md) — copiar antes de gravar perdia a senha se o cofre trancasse no caminho.
 - [Cofre em arquivo único cifrado](docs/learning/decision-arquivo-unico-cifrado.md) — sem banco de dados: nada em claro, backup é o próprio arquivo, tudo testável na JVM.
 - [Nota de força derivada do tempo de quebra](docs/learning/decision-nota-de-forca.md) — o score do zxcvbn chamava de "Excelente" uma senha que cai em 11 dias.
-- [Ajuste que abre uma porta para depois pede a senha mestra](docs/learning/decision-porta-aberta-pede-senha-mestra.md) — biometria, capturas e destino do backup automático; fechar uma porta não pede nada.
+- [Ajuste que abre uma porta para depois pede a senha mestra](docs/learning/decision-porta-aberta-pede-senha-mestra.md) — biometria, capturas e toda saída do cofre do app; fechar uma porta não pede nada.
 - [Arquivo de fora só contribui com conteúdo conferido](docs/learning/decision-arquivo-de-fora-so-contribui-conteudo.md) — a restauração gera cabeçalho e chave novos; o cofre local nunca é recusado por conteúdo.
 
 ## Abordagens que NÃO funcionaram
