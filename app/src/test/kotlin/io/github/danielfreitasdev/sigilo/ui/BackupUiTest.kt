@@ -188,22 +188,49 @@ class BackupUiTest : ScreenTestBase() {
         waitFor("Nenhum backup ainda.", substring = true)
     }
 
+    /** Ligar o backup automático pede a senha mestra antes de abrir o seletor de arquivos. */
+    private fun turnOnAutoBackupWith(password: String) {
+        rule.onNodeWithText("Backup automático").performScrollTo().performClick()
+        waitFor("Confirme a senha mestra")
+        rule.onNodeWithText("Senha mestra").performTextInput(password)
+        rule.onNodeWithText("Confirmar").performClick()
+    }
+
     @Test
-    fun `ligar o automatico chama o seletor com o nome sugerido`() {
+    fun `ligar o automatico pede a senha mestra e so entao chama o seletor com o nome sugerido`() {
         val recorder = Recorder()
         openBackupSettings(recorder)
 
         rule.onNodeWithText("Backup automático").performScrollTo().performClick()
+        waitFor("Confirme a senha mestra")
+        assertEquals(emptyList(), recorder.autoNames)
 
+        rule.onNodeWithText("Senha mestra").performTextInput(master)
+        rule.onNodeWithText("Confirmar").performClick()
+
+        awaitUntil(what = "o seletor ser chamado") { recorder.autoNames.isNotEmpty() }
         assertEquals(listOf("sigilo-backup.sgl"), recorder.autoNames)
         assertEquals(emptyList(), recorder.saveCopyNames)
+    }
+
+    @Test
+    fun `com a senha mestra errada o seletor do automatico nao abre`() {
+        val recorder = Recorder()
+        openBackupSettings(recorder)
+
+        turnOnAutoBackupWith("nao-e-a-senha-mestra-00")
+
+        waitFor("Senha mestra incorreta.")
+        assertEquals(emptyList(), recorder.autoNames)
+        assertNull(status().autoDestination)
     }
 
     @Test
     fun `entregue o destino a linha do automatico mostra o arquivo e em dia`() {
         val recorder = Recorder()
         openBackupSettings(recorder)
-        rule.onNodeWithText("Backup automático").performScrollTo().performClick()
+        turnOnAutoBackupWith(master)
+        awaitUntil(what = "o seletor ser chamado") { recorder.autoNames.isNotEmpty() }
 
         container.backup.enableAutoBackup(destination)
 

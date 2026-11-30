@@ -102,6 +102,7 @@ fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
     }
 
     val backup by container.backup.status.collectAsStateWithLifecycle()
+    val pickers = LocalBackupPickers.current
 
     FloatingScaffold(onBack = null) { padding ->
         Column(
@@ -206,7 +207,7 @@ fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
             )
 
             SectionLabel(stringResource(R.string.settings_section_backup))
-            BackupSection(backup)
+            BackupSection(backup, onEnableAuto = { masterPasswordGate.ask(ProtectedAction.SET_AUTO_BACKUP) })
 
             SectionLabel(stringResource(R.string.settings_section_account))
             SegmentGroup(
@@ -253,6 +254,8 @@ fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
             }
 
             ProtectedAction.ALLOW_SCREENSHOTS -> container.settings.setBlockScreenshots(false)
+
+            ProtectedAction.SET_AUTO_BACKUP -> pickers.chooseAutoDestination(resources.getString(R.string.backup_auto_file_name))
         }
     }
 
@@ -297,7 +300,7 @@ fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
  * num lugar escolhido uma vez, salvar uma cópia agora, ou mandá-lo direto para outro aparelho.
  */
 @Composable
-private fun BackupSection(backup: BackupStatus) {
+private fun BackupSection(backup: BackupStatus, onEnableAuto: () -> Unit) {
     val container = LocalAppContainer.current
     val pickers = LocalBackupPickers.current
     val activity = LocalActivity.current
@@ -320,13 +323,8 @@ private fun BackupSection(backup: BackupStatus) {
                 },
                 checked = destination != null,
                 enabled = backup.hasVault,
-                onChange = { enable ->
-                    if (enable) {
-                        pickers.chooseAutoDestination(resources.getString(R.string.backup_auto_file_name))
-                    } else {
-                        container.backup.disableAutoBackup()
-                    }
-                }
+                // Ligar passa pela senha mestra: daí em diante o cofre sai do aparelho sozinho.
+                onChange = { enable -> if (enable) onEnableAuto() else container.backup.disableAutoBackup() }
             )
         },
         { position ->

@@ -38,7 +38,10 @@ enum class ProtectedAction {
     ENABLE_BIOMETRICS,
 
     /** Outros apps passam a poder fotografar e gravar as telas do cofre. */
-    ALLOW_SCREENSHOTS
+    ALLOW_SCREENSHOTS,
+
+    /** Toda versão futura do cofre (cifrada) passa a ser enviada ao arquivo escolhido. */
+    SET_AUTO_BACKUP
 }
 
 class ConfirmMasterPasswordViewModel(
@@ -118,6 +121,7 @@ fun ConfirmMasterPasswordDialog(viewModel: ConfirmMasterPasswordViewModel, onCon
                         when (action) {
                             ProtectedAction.ENABLE_BIOMETRICS -> R.string.confirm_master_biometrics
                             ProtectedAction.ALLOW_SCREENSHOTS -> R.string.confirm_master_screenshots
+                            ProtectedAction.SET_AUTO_BACKUP -> R.string.confirm_master_auto_backup
                         }
                     ),
                     style = MaterialTheme.typography.bodyMedium,
