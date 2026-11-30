@@ -15,14 +15,17 @@ class VaultContentCodecTest {
         entries = listOf(VaultEntry(id = "a", title = "Banco", password = "Senha#1", passwordSince = 1, createdAt = 1, updatedAt = 1))
     )
 
+    /** Uma cópia dos bytes em claro, para montar entradas de teste (os originais são zerados). */
+    private fun encoded(content: VaultContent): ByteArray = VaultContentCodec.withEncoded(content) { it.copyOf() }
+
     @Test
     fun `o que e codificado volta igual`() {
-        assertEquals(content, VaultContentCodec.decode(VaultContentCodec.encode(content), ContentOrigin.IMPORTED))
+        assertEquals(content, VaultContentCodec.decode(encoded(content), ContentOrigin.IMPORTED))
     }
 
     @Test
     fun `os bytes em claro recebidos sao zerados depois de lidos`() {
-        val payload = VaultContentCodec.encode(content)
+        val payload = encoded(content)
 
         VaultContentCodec.decode(payload, ContentOrigin.LOCAL)
 

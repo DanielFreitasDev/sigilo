@@ -20,11 +20,12 @@ internal object VaultContentCodec {
     @Serializable
     private class VersionProbe(val schemaVersion: Int = VaultContent.SCHEMA_VERSION)
 
-    /** Os bytes em claro do conteúdo. Quem chama os zera depois de usar; prefira [withEncoded]. */
-    fun encode(content: VaultContent): ByteArray = json.encodeToString(VaultContent.serializer(), content).toByteArray(Charsets.UTF_8)
+    /** Os bytes em claro do conteúdo. Privado de propósito: fora daqui só existe [withEncoded], que os zera. */
+    private fun encode(content: VaultContent): ByteArray =
+        json.encodeToString(VaultContent.serializer(), content).toByteArray(Charsets.UTF_8)
 
     /** Entrega os bytes em claro do conteúdo a [use] (cifrar, por exemplo) e os zera em seguida, haja o que houver. */
-    inline fun <T> withEncoded(content: VaultContent, use: (ByteArray) -> T): T {
+    fun <T> withEncoded(content: VaultContent, use: (ByteArray) -> T): T {
         val plain = encode(content)
         try {
             return use(plain)
