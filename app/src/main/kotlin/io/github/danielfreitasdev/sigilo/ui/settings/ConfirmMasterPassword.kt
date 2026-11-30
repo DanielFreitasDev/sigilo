@@ -70,6 +70,9 @@ class ConfirmMasterPasswordViewModel(
     var checking by mutableStateOf(false)
         private set
 
+    /** Ao trancar o cofre (ou sair dos Ajustes), a senha digitada não fica no campo nem no "desfazer" dele. */
+    override fun onCleared() = password.wipe()
+
     fun ask(action: ProtectedAction) {
         password.wipe()
         wrong = false

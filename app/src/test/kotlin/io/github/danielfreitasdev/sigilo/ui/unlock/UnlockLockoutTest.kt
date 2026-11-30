@@ -8,6 +8,10 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.danielfreitasdev.sigilo.AppNotice
 import io.github.danielfreitasdev.sigilo.core.crypto.KdfParams
 import io.github.danielfreitasdev.sigilo.core.vault.UnlockResult
@@ -21,7 +25,9 @@ import io.github.danielfreitasdev.sigilo.testing.FakeBiometrics
 import io.github.danielfreitasdev.sigilo.testing.FakeMonotonicClock
 import io.github.danielfreitasdev.sigilo.testing.GatedArgon2id
 import io.github.danielfreitasdev.sigilo.testing.runOnMainLooper
+import io.github.danielfreitasdev.sigilo.ui.settings.ConfirmMasterPasswordViewModel
 import io.github.danielfreitasdev.sigilo.ui.settings.MasterPasswordViewModel
+import io.github.danielfreitasdev.sigilo.ui.settings.ProtectedAction
 import java.nio.file.Files
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -244,6 +250,24 @@ class UnlockLockoutTest {
         assertEquals(UnlockError.Storage, viewModel.error)
         assertEquals(2, attempts())
         assertEquals(0, remainingBlock())
+    }
+
+    @Test
+    fun `o dialogo da senha mestra apaga a senha digitada quando o cofre tranca`() {
+        runOnMainLooper { vault.create(master.toCharArray()) }
+        val store = ViewModelStore()
+        val factory = viewModelFactory {
+            initializer { ConfirmMasterPasswordViewModel(vault, settings, clock, AutoLocker(vault, settings, ioScope, clock) { true }) }
+        }
+        val viewModel = ViewModelProvider.create(store, factory)[ConfirmMasterPasswordViewModel::class]
+        viewModel.ask(ProtectedAction.SAVE_COPY)
+        viewModel.password.setTextAndPlaceCursorAtEnd(master)
+
+        // Trancar o cofre desmonta as telas do cofre aberto, e com elas os ViewModels.
+        store.clear()
+
+        assertEquals("", viewModel.password.text.toString())
+        assertFalse(viewModel.password.undoState.canUndo, "a senha digitada continua no desfazer")
     }
 
     @Test
