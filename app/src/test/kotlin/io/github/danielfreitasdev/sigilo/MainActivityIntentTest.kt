@@ -138,4 +138,27 @@ class MainActivityIntentTest {
         assertTrue(MainActivity::class.java.name in forContent, "o filtro do manifesto não casa com um arquivo content: $forContent")
         assertTrue(MainActivity::class.java.name !in forFile, "o filtro do manifesto aceitou file://: $forFile")
     }
+
+    @Test
+    fun `o Android oferece o Sigilo com o tipo que o gerenciador de arquivos da a extensao sgl`() {
+        // O gerenciador de arquivos não manda "dados binários": ele olha a extensão, e ".sgl" está na
+        // tabela do Android como o tipo de um formato antigo de editor de texto. Sem esse tipo no
+        // filtro, tocar no backup recebido não oferecia o Sigilo (visto no emulador, na 1.1.0).
+        val packageManager = ApplicationProvider.getApplicationContext<SigiloApp>().packageManager
+        val asFileManagerSends = view(backupUri, type = "application/vnd.stardivision.writer-global")
+
+        val offered = packageManager.queryIntentActivities(asFileManagerSends, 0).map { it.activityInfo.name }
+
+        assertTrue(MainActivity::class.java.name in offered, "o filtro do manifesto não casa com o tipo da extensão .sgl: $offered")
+    }
+
+    @Test
+    fun `o Android nao oferece o Sigilo para tipos que nao sao de backup`() {
+        val packageManager = ApplicationProvider.getApplicationContext<SigiloApp>().packageManager
+
+        for (type in listOf("image/png", "text/plain", "application/pdf", "application/zip")) {
+            val offered = packageManager.queryIntentActivities(view(backupUri, type = type), 0).map { it.activityInfo.name }
+            assertTrue(MainActivity::class.java.name !in offered, "o filtro do manifesto aceitou $type")
+        }
+    }
 }

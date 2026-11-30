@@ -252,9 +252,12 @@ Limites do backup automático, ditos com franqueza:
 ### Abrir um arquivo recebido
 
 O Sigilo aparece em "Abrir com" para arquivos recebidos (Quick Share, e-mail, gerenciador de
-arquivos). O Android não conhece a extensão `.sgl`, então o arquivo chega como "dados binários" e o
-filtro é por esse tipo. Por isso o app trata o arquivo como **entrada não confiável**, igual a
-qualquer backup:
+arquivos). O filtro é pelo tipo do arquivo, e são dois: "dados binários" genéricos, que é como o
+próprio Sigilo envia o backup, e o tipo que o Android atribui à extensão `.sgl` (a de um formato
+antigo de editor de texto), que é o que o gerenciador de arquivos informa. Até a 1.1.0 só o primeiro
+era aceito, e tocar no arquivo no gerenciador não oferecia o Sigilo. Qualquer app pode mandar um
+arquivo desses tipos, então o app trata o arquivo como **entrada não confiável**, igual a qualquer
+backup:
 
 - só endereços `content://` são aceitos, e o app guarda só o endereço; quem lê o arquivo é a tela de
   primeiro acesso;

@@ -46,14 +46,19 @@
 
             <!--
                 "Abrir com o Sigilo" num arquivo de backup recebido (Quick Share, e-mail, gerenciador
-                de arquivos). O Android não conhece o tipo ".sgl", então o arquivo chega como "dados
-                binários" genéricos; por isso o filtro é por esse tipo, e não pela extensão.
+                de arquivos). O filtro é pelo tipo do arquivo, e não pela extensão: o endereço que
+                chega (content://) quase nunca traz o nome. São dois tipos. Quem envia o backup
+                pelo próprio Sigilo manda "dados binários" genéricos. Já o gerenciador de arquivos
+                do Android olha a extensão, e ".sgl" está na tabela dele como o tipo de um formato
+                antigo de editor de texto (StarOffice); sem o segundo tipo, tocar no arquivo não
+                oferecia o Sigilo.
             -->
             <intent-filter android:label="@string/restore_open_label">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
                 <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/vnd.stardivision.writer-global" />
             </intent-filter>
         </activity>
 
