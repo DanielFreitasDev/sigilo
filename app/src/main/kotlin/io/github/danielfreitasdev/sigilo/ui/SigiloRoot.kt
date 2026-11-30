@@ -24,6 +24,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.danielfreitasdev.sigilo.AppContainer
 import io.github.danielfreitasdev.sigilo.AppNotice
 import io.github.danielfreitasdev.sigilo.core.vault.VaultState
+import io.github.danielfreitasdev.sigilo.ui.components.PrivateKeyboard
 import io.github.danielfreitasdev.sigilo.ui.onboarding.OnboardingScreen
 import io.github.danielfreitasdev.sigilo.ui.unlock.UnlockScreen
 
@@ -76,18 +77,20 @@ fun SigiloRoot(container: AppContainer) {
         }
     }
     CompositionLocalProvider(LocalAppContainer provides container) {
-        AnimatedContent(
-            targetState = stage,
-            transitionSpec = {
-                (fadeIn(tween(320)) + scaleIn(tween(320), initialScale = 0.97f)) togetherWith fadeOut(tween(180))
-            },
-            label = "etapa do app"
-        ) { current ->
-            when (current) {
-                Stage.LOADING -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
-                Stage.ONBOARDING -> OnboardingScreen()
-                Stage.LOCKED -> UnlockScreen()
-                Stage.OPEN -> CompositionLocalProvider(LocalViewModelStoreOwner provides openVault) { MainScreen() }
+        PrivateKeyboard {
+            AnimatedContent(
+                targetState = stage,
+                transitionSpec = {
+                    (fadeIn(tween(320)) + scaleIn(tween(320), initialScale = 0.97f)) togetherWith fadeOut(tween(180))
+                },
+                label = "etapa do app"
+            ) { current ->
+                when (current) {
+                    Stage.LOADING -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+                    Stage.ONBOARDING -> OnboardingScreen()
+                    Stage.LOCKED -> UnlockScreen()
+                    Stage.OPEN -> CompositionLocalProvider(LocalViewModelStoreOwner provides openVault) { MainScreen() }
+                }
             }
         }
     }
