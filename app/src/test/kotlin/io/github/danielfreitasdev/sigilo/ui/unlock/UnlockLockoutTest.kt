@@ -523,12 +523,17 @@ class UnlockLockoutTest {
         viewModel.new.setTextAndPlaceCursorAtEnd(newPassword)
         viewModel.confirmation.setTextAndPlaceCursorAtEnd(newPassword)
         pumpUntil("o formulário ficar pronto") { viewModel.canSave }
+        // A tentativa é contada e a senha atual é recusada; a releitura das preferências, depois, falha.
+        store.failReads = true
 
         viewModel.save(null) { }
         pumpUntil("a tentativa terminar") { !viewModel.saving }
         settle()
+        store.failReads = false
 
         assertTrue(viewModel.wrongCurrent)
+        assertEquals(AppNotice.STORAGE_FAILED, notices.value)
+        // Nem 2 (o palpite recusado não é perdoado) nem 0 (a falha não zera os erros anteriores).
         assertEquals(3, attempts())
     }
 

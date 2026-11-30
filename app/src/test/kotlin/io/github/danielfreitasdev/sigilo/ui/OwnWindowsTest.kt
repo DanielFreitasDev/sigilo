@@ -36,17 +36,52 @@ class OwnWindowsTest {
     /** Import de qualquer desses componentes, de qualquer pacote que não o do app, com ou sem apelido. */
     private val import = Regex("""^import\s+(?!io\.github\.danielfreitasdev\.)[\w.]+\.($names)(\s+as\s+\w+)?\s*$""")
 
-    private val blockComment = Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL)
-    private val lineComment = Regex("""//.*""")
-
     /**
-     * As linhas de código, com o número de cada uma. Os comentários são apagados por trecho, e não
-     * por linha: o código que vem depois de um comentário de bloco, na mesma linha, continua valendo.
+     * O texto só com o código: os comentários e o conteúdo dos textos entre aspas viram espaços, e as
+     * quebras de linha ficam onde estão. Percorre caractere a caractere, e não por expressão regular:
+     * dentro de aspas, uma barra com asterisco ou duas barras (um tipo de arquivo, um endereço) não
+     * são comentário, e uma expressão regular os tomava por um, escondendo o código que vinha depois.
      */
-    private fun code(text: String): List<IndexedValue<String>> {
-        val withoutBlocks = blockComment.replace(text) { match -> match.value.replace(Regex("[^\n]"), " ") }
-        return withoutBlocks.lines().map { lineComment.replace(it, "") }.withIndex().filter { it.value.isNotBlank() }
+    private fun onlyCode(text: String): String {
+        val out = StringBuilder(text.length)
+        var i = 0
+
+        fun blankUntil(end: Int) {
+            while (i < end) {
+                out.append(if (text[i] == '\n') '\n' else ' ')
+                i++
+            }
+        }
+
+        fun endOf(mark: String, from: Int) = text.indexOf(mark, from).let { if (it < 0) text.length else it + mark.length }
+
+        while (i < text.length) {
+            when {
+                text.startsWith("//", i) -> blankUntil(text.indexOf('\n', i).let { if (it < 0) text.length else it })
+
+                text.startsWith("/*", i) -> blankUntil(endOf("*/", i + 2))
+
+                text.startsWith("\"\"\"", i) -> blankUntil(endOf("\"\"\"", i + 3))
+
+                text[i] == '"' -> {
+                    var end = i + 1
+                    while (end < text.length && text[end] != '"' && text[end] != '\n') end += if (text[end] == '\\') 2 else 1
+                    blankUntil(minOf(end + 1, text.length))
+                }
+
+                text[i] == '\'' -> {
+                    val close = if (i + 1 < text.length && text[i + 1] == '\\') i + 3 else i + 2
+                    if (close < text.length && text[close] == '\'') blankUntil(close + 1) else out.append(text[i++])
+                }
+
+                else -> out.append(text[i++])
+            }
+        }
+        return out.toString()
     }
+
+    /** As linhas de código, com o número de cada uma. */
+    private fun code(text: String): List<IndexedValue<String>> = onlyCode(text).lines().withIndex().filter { it.value.isNotBlank() }
 
     private fun offences(text: String): List<String> = code(text).filter { (_, line) ->
         val trimmed = line.trim()
@@ -83,7 +118,11 @@ class OwnWindowsTest {
             "    androidx.activity.ComponentDialog(context).show()",
             "    val menu = android.widget.PopupMenu(context, anchor)",
             "    val lista = ListPopupWindow(context)",
-            "class Folha : BottomSheetDialogFragment() {"
+            "class Folha : BottomSheetDialogFragment() {",
+            // Texto entre aspas que parece comentário não esconde o código que vem depois.
+            "    val tipos = arrayOf(\"*/*\"); Popup { Text(senha) }",
+            "    abrir(\"content://provedor/x\"); AlertDialog(onDismissRequest = {}, confirmButton = {})",
+            "    val aspas = '\"'; Popup { Text(senha) }"
         )
         val fine = listOf(
             "    SigiloAlertDialog(onDismissRequest = {}, confirmButton = {})",
@@ -96,10 +135,14 @@ class OwnWindowsTest {
             "/* Popup { } num comentário de bloco de uma linha */",
             "/**",
             " * O `AlertDialog(...)` do Material, citado na documentação.",
-            " */"
+            " */",
+            "    val dica = \"Dialog (fechar) e Popup { } dentro de um texto\"",
+            "    val tipos = arrayOf(\"*/*\")",
+            "    val depois = 1"
         )
 
-        assertEquals(sneaky.size, offences(sneaky.joinToString("\n")).size, offences(sneaky.joinToString("\n")).toString())
+        for (line in sneaky) assertEquals(1, offences(line).size, "a varredura deixou passar: $line")
+        assertEquals(sneaky.size, offences(sneaky.joinToString("\n")).size, "juntas, as linhas escondem umas às outras")
         assertEquals(emptyList(), offences(fine.joinToString("\n")))
     }
 
