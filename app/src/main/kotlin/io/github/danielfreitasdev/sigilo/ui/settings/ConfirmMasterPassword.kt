@@ -45,7 +45,13 @@ enum class ProtectedAction {
     ALLOW_SCREENSHOTS,
 
     /** Toda versão futura do cofre (cifrada) passa a ser enviada ao arquivo escolhido. */
-    SET_AUTO_BACKUP
+    SET_AUTO_BACKUP,
+
+    /** Uma cópia do cofre (cifrada) é gravada num arquivo fora do app. */
+    SAVE_COPY,
+
+    /** Uma cópia do cofre (cifrada) é entregue a outro app, pelo compartilhamento do Android. */
+    SEND_COPY
 }
 
 class ConfirmMasterPasswordViewModel(
@@ -132,6 +138,8 @@ fun ConfirmMasterPasswordDialog(viewModel: ConfirmMasterPasswordViewModel, onCon
                             ProtectedAction.ENABLE_BIOMETRICS -> R.string.confirm_master_biometrics
                             ProtectedAction.ALLOW_SCREENSHOTS -> R.string.confirm_master_screenshots
                             ProtectedAction.SET_AUTO_BACKUP -> R.string.confirm_master_auto_backup
+                            ProtectedAction.SAVE_COPY -> R.string.confirm_master_save_copy
+                            ProtectedAction.SEND_COPY -> R.string.confirm_master_send_copy
                         }
                     ),
                     style = MaterialTheme.typography.bodyMedium,

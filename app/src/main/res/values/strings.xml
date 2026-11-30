@@ -322,6 +322,8 @@
     <string name="confirm_master_biometrics">Com a biometria ativa, qualquer digital cadastrada neste aparelho abre o cofre. Digite a senha mestra para ativar.</string>
     <string name="confirm_master_screenshots">Com as capturas liberadas, outros apps podem fotografar e gravar o que o cofre mostra. Digite a senha mestra para liberar.</string>
     <string name="confirm_master_auto_backup">Com o backup automático ligado, o cofre cifrado é gravado no arquivo escolhido a cada mudança. Digite a senha mestra para escolher o destino.</string>
+    <string name="confirm_master_save_copy">A cópia leva o cofre cifrado para fora do app. Digite a senha mestra para escolher onde salvar.</string>
+    <string name="confirm_master_send_copy">O envio entrega o cofre cifrado a outro app ou aparelho. Digite a senha mestra para enviar.</string>
     <string name="confirm_master_wrong">Senha mestra incorreta.</string>
 
     <!-- Troca da senha mestra -->

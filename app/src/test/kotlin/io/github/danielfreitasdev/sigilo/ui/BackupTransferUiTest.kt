@@ -25,6 +25,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -166,12 +167,36 @@ class BackupTransferUiTest : ScreenTestBase() {
         awaitUntil(what = "o cofre ser lido") { container.backup.status.value.hasVault }
     }
 
+    /** Toca em "Enviar para outro aparelho" e confirma com a senha mestra, que o envio passou a pedir. */
+    private fun sendToAnotherDevice() {
+        // A linha fica no fim da tela, por baixo da navegação flutuante: aciona o clique pela semântica.
+        rule.onNodeWithText("Enviar para outro aparelho").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("Confirme a senha mestra")
+        rule.onNodeWithText("Senha mestra").performTextInput(master)
+        rule.onNodeWithText("Confirmar").performClick()
+    }
+
+    @Test
+    fun `Enviar para outro aparelho sem a senha mestra certa nao abre o compartilhamento`() {
+        openSettings()
+        rule.onNodeWithText("Enviar para outro aparelho").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("Confirme a senha mestra")
+        assertNull(shadowOf(activity()).peekNextStartedActivity(), "o compartilhamento abriu antes da senha mestra")
+
+        rule.onNodeWithText("Senha mestra").performTextInput("um-palpite-errado-000")
+        rule.onNodeWithText("Confirmar").performClick()
+        waitFor("Senha mestra incorreta.")
+        rule.onNodeWithText("Cancelar").performClick()
+        waitUntilGone("Confirme a senha mestra")
+
+        assertNull(shadowOf(activity()).peekNextStartedActivity())
+    }
+
     @Test
     fun `Enviar para outro aparelho abre o compartilhamento do Android com o cofre cifrado so para leitura`() {
         openSettings()
 
-        // A linha fica no fim da tela, por baixo da navegação flutuante: aciona o clique pela semântica.
-        rule.onNodeWithText("Enviar para outro aparelho").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        sendToAnotherDevice()
 
         awaitUntil(what = "o seletor de compartilhamento abrir") { shadowOf(activity()).peekNextStartedActivity() != null }
         val chooser = shadowOf(activity()).nextStartedActivity
@@ -198,7 +223,7 @@ class BackupTransferUiTest : ScreenTestBase() {
     @Test
     fun `o arquivo enviado para outro aparelho restaura la com a senha mestra`() {
         openSettings()
-        rule.onNodeWithText("Enviar para outro aparelho").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        sendToAnotherDevice()
         awaitUntil(what = "o seletor de compartilhamento abrir") { shadowOf(activity()).peekNextStartedActivity() != null }
         val chooser = shadowOf(activity()).nextStartedActivity
         val send = assertNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))

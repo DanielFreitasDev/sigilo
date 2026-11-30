@@ -17,7 +17,7 @@ não protege**. Os termos técnicos são explicados na primeira vez em que apare
 | Outro app desenha uma janela quase invisível sobre o Sigilo para induzir um toque | O app pede ao Android que nenhum outro app desenhe por cima das telas dele (`HIDE_OVERLAY_WINDOWS`). |
 | O Android encerra o Sigilo enquanto você cola a senha em outro app | O prazo de limpeza da área de transferência está guardado em disco e há um alarme do sistema de reserva: a senha não fica copiada indefinidamente. |
 | A tela apaga com o cofre aberto | O cofre tranca na hora. Nenhum outro evento cancela esse pedido, nem uma abertura que estivesse em andamento. |
-| Alguém pega o celular com o cofre aberto | Vê o que está na tela, mas não sai dali com um jeito próprio de voltar: ativar a biometria, liberar capturas de tela e ligar o backup automático pedem a senha mestra. |
+| Alguém pega o celular com o cofre aberto | Vê o que está na tela, mas não sai dali com um jeito próprio de voltar nem com uma cópia do cofre: ativar a biometria, liberar capturas de tela, ligar o backup automático, salvar uma cópia e enviar o cofre para outro aparelho pedem a senha mestra. |
 | Alguém tenta "desfazer" no campo de senha (Ctrl+Z num teclado físico) | Nada volta. Campos de senha não guardam histórico de edição, e a senha usada é apagada junto com ele. |
 | Alguém entrega a você um arquivo de backup fabricado | Do arquivo só se aproveita o conteúdo, e só depois de conferido. O cofre restaurado ganha chave, sal e custo de derivação próprios. |
 
@@ -154,7 +154,9 @@ app pede a senha mestra.
 - Do instante em que o app sai da frente até a decisão de trancar, o conteúdo do cofre fica
   coberto: não é desenhado, não recebe toque e não aparece para leitores de tela. Quem volta dentro
   do prazo retoma de onde parou; quem volta depois só vê a tela de desbloqueio. Ao trancar, a tela do
-  cofre some no primeiro quadro, sem esmaecer.
+  cofre some no primeiro quadro, sem esmaecer. Diálogos e folhas (as senhas sugeridas, a confirmação
+  de apagar, o pedido da senha mestra) são janelas à parte no Android, que a cobertura não alcança:
+  eles deixam de existir enquanto o cofre está coberto e voltam com ele.
 - Um pedido de trancar que chega no meio de uma abertura (a tela apagando enquanto a chave é
   derivada, ou com o pedido de digital aberto) vale: o cofre continua trancado.
 - Depois de 4 senhas erradas, cada novo erro impõe uma espera. A espera é conferida na mesma
@@ -199,7 +201,8 @@ app fale com os receptores dele. Ela não dá acesso a nada do aparelho.
 - Campos de senha não têm histórico de "desfazer". Um campo de texto comum guarda cada edição para
   o atalho Ctrl+Z, e apagar o texto é só mais uma edição: até a 1.1.0, desfazer no campo vazio da
   tela de desbloqueio devolvia a senha mestra digitada da última vez.
-- Uma senha revelada volta a ficar oculta sozinha em 30 segundos e vai marcada como dado sensível
+- Uma senha revelada, guardada no cofre ou sendo digitada num campo (a senha mestra inclusive),
+  volta a ficar oculta sozinha em 30 segundos e vai marcada como dado sensível
   (do Android 14 em diante, um texto assim só é entregue a ferramentas de acessibilidade de verdade).
 - O app fica fora do preenchimento automático e da captura de conteúdo do Android, e fora do backup
   automático do Google (`allowBackup` desligado). O backup do Sigilo é só o arquivo descrito abaixo.
@@ -218,8 +221,12 @@ O app tem três caminhos, todos em **Ajustes**:
   se o destino estiver numa pasta do Google Drive, quem envia para a nuvem é o app do Drive. Ligar o
   backup automático (ou trocar o destino) pede a senha mestra: daí em diante o cofre, cifrado, sai
   do aparelho sozinho, e ninguém além do dono deve decidir para onde.
-- **Salvar uma cópia agora.** Exportação manual, com a mesma conferência.
-- **Enviar para outro aparelho.** O app faz uma cópia temporária na pasta de cache dele e entrega
+- **O cofre só sai do app com a senha mestra.** Vale para as três saídas (o backup automático, a
+  cópia manual e o envio), mesmo com o cofre aberto e mesmo indo cifrado. Fora do app o arquivo não
+  tem freio de tentativas e abre para sempre com a senha do dia em que saiu: quem o levasse hoje e
+  descobrisse a senha depois teria o cofre sem precisar do celular.
+- **Salvar uma cópia agora.** Exportação manual, com a mesma conferência. Pede a senha mestra.
+- **Enviar para outro aparelho.** Pede a senha mestra. O app faz uma cópia temporária na pasta de cache dele e entrega
   ao compartilhamento do Android com permissão **só de leitura, só daquele arquivo e só para quem
   recebe**. A cópia é apagada quando o cofre muda. Enviar **não** conta como backup, porque o app
   não sabe se o arquivo chegou.
@@ -284,8 +291,12 @@ build trocada ou por um APK que não é o que o projeto publicou.
 
 - **Dependências conferidas.** O arquivo `gradle/verification-metadata.xml` lista o SHA-256 (a
   "impressão digital" do conteúdo) de cada biblioteca e plugin que o build usa. O Gradle recusa
-  qualquer artefato que não esteja na lista ou que não confira. Só entram versões estáveis, de dois
-  repositórios (Google e Maven Central), e um teste barra versões alfa, beta ou RC.
+  qualquer artefato que não esteja na lista ou que não confira. Só entram versões estáveis: as
+  bibliotecas vêm de dois repositórios (Google e Maven Central) e os plugins de build, desses dois e
+  do portal de plugins do Gradle. Um teste barra versões alfa, beta ou RC. A lista foi gerada a
+  partir do que já tinha sido baixado nesta máquina: ela impede que um artefato mude dali em diante,
+  mas não prova que o primeiro download estava íntegro (as assinaturas dos autores não são
+  conferidas).
 - **Ferramenta de build conferida.** O `gradle-wrapper.jar` é o oficial da versão em uso, e o CI
   confere isso a cada execução.
 - **CI.** As actions do GitHub são fixadas pelo commit, não por uma etiqueta que pode ser movida, e

@@ -114,9 +114,10 @@ flowchart LR
   invalidada se alguém cadastrar uma digital nova no aparelho. Ela fica no chip de segurança
   dedicado (StrongBox) quando o aparelho tem; se o chip falhar, cai para o ambiente seguro padrão
   do processador (TEE).
-- **O que abre uma porta pede a senha mestra.** Ativar a biometria, liberar capturas de tela e
-  ligar o backup automático só acontecem com a senha mestra, mesmo com o cofre já aberto. Quem pega
-  o celular destrancado não sai dali com um jeito próprio de voltar.
+- **O que abre uma porta pede a senha mestra.** Ativar a biometria, liberar capturas de tela, ligar
+  o backup automático, salvar uma cópia e enviar o cofre para outro aparelho só acontecem com a
+  senha mestra, mesmo com o cofre já aberto. Quem pega o celular destrancado não sai dali com um
+  jeito próprio de voltar, nem com uma cópia do cofre.
 - **Tranca sozinho.** Ao ficar em segundo plano (1 minuto por padrão) e na hora quando a tela apaga.
   O prazo é conferido também por um relógio que continua contando com o aparelho dormindo.
 - **Freio contra palpites.** Depois de quatro erros, cada nova tentativa impõe uma espera crescente,

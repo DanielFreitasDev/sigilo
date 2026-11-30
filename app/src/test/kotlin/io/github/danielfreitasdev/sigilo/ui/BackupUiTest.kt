@@ -271,11 +271,34 @@ class BackupUiTest : ScreenTestBase() {
     }
 
     @Test
+    fun `salvar uma copia com a senha mestra errada ou sem confirmar nao chama o seletor`() {
+        val recorder = Recorder()
+        openBackupSettings(recorder)
+        rule.onNodeWithText("Salvar uma cópia agora").performScrollTo().performClick()
+        waitFor("Confirme a senha mestra")
+
+        rule.onNodeWithText("Senha mestra").performTextInput("um-palpite-errado-000")
+        rule.onNodeWithText("Confirmar").performClick()
+        waitFor("Senha mestra incorreta.")
+        rule.onNodeWithText("Cancelar").performClick()
+        waitUntilGone("Confirme a senha mestra")
+
+        assertEquals(0, recorder.saveCopyNames.size)
+        assertNull(status().lastBackupAt)
+    }
+
+    @Test
     fun `salvar uma copia agora chama o seletor e o arquivo gravado restaura num repositorio novo`() {
         val recorder = Recorder()
         openBackupSettings(recorder)
 
         rule.onNodeWithText("Salvar uma cópia agora").performScrollTo().performClick()
+        // O cofre só sai do app com a senha mestra, mesmo cifrado.
+        waitFor("Confirme a senha mestra")
+        assertEquals(0, recorder.saveCopyNames.size, "o seletor abriu antes da senha mestra")
+        rule.onNodeWithText("Senha mestra").performTextInput(master)
+        rule.onNodeWithText("Confirmar").performClick()
+        awaitUntil(what = "o seletor de arquivos abrir") { recorder.saveCopyNames.size == 1 }
 
         assertEquals(1, recorder.saveCopyNames.size)
         val name = recorder.saveCopyNames.single()

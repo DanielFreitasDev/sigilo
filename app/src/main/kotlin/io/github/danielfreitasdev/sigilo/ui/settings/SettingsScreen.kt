@@ -207,7 +207,14 @@ fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
             )
 
             SectionLabel(stringResource(R.string.settings_section_backup))
-            BackupSection(backup, onEnableAuto = { masterPasswordGate.ask(ProtectedAction.SET_AUTO_BACKUP) })
+            // O cofre só sai do app, mesmo cifrado, com a senha mestra: fora dele o arquivo pode ser
+            // atacado sem limite de tentativas, e abre para sempre com a senha de hoje.
+            BackupSection(
+                backup,
+                onEnableAuto = { masterPasswordGate.ask(ProtectedAction.SET_AUTO_BACKUP) },
+                onSaveCopy = { masterPasswordGate.ask(ProtectedAction.SAVE_COPY) },
+                onSendCopy = { masterPasswordGate.ask(ProtectedAction.SEND_COPY) }
+            )
 
             SectionLabel(stringResource(R.string.settings_section_account))
             SegmentGroup(
@@ -256,6 +263,15 @@ fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
             ProtectedAction.ALLOW_SCREENSHOTS -> container.settings.setBlockScreenshots(false)
 
             ProtectedAction.SET_AUTO_BACKUP -> pickers.chooseAutoDestination(resources.getString(R.string.backup_auto_file_name))
+
+            ProtectedAction.SAVE_COPY -> pickers.saveCopy(container.backup.suggestedFileName())
+
+            ProtectedAction.SEND_COPY -> container.backup.shareIntent()?.let { send ->
+                // Em tarefa própria: dentro da do Sigilo, a tela do app de destino (um e-mail sendo
+                // escrito, por exemplo) seria destruída ao reabrir o Sigilo pelo ícone.
+                val chooser = Intent.createChooser(send, resources.getString(R.string.settings_backup_share_title))
+                activity?.startActivity(chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
         }
     }
 
@@ -300,12 +316,8 @@ fun SettingsScreen(onChangeMasterPassword: () -> Unit) {
  * num lugar escolhido uma vez, salvar uma cópia agora, ou mandá-lo direto para outro aparelho.
  */
 @Composable
-private fun BackupSection(backup: BackupStatus, onEnableAuto: () -> Unit) {
+private fun BackupSection(backup: BackupStatus, onEnableAuto: () -> Unit, onSaveCopy: () -> Unit, onSendCopy: () -> Unit) {
     val container = LocalAppContainer.current
-    val pickers = LocalBackupPickers.current
-    val activity = LocalActivity.current
-    val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
     val destination = backup.autoDestination
 
     SegmentGroup(
@@ -339,24 +351,18 @@ private fun BackupSection(backup: BackupStatus, onEnableAuto: () -> Unit) {
                     stringResource(R.string.settings_backup_never)
                 } else {
                     stringResource(R.string.settings_backup_last, formatDay(last))
-                }
-            ) { pickers.saveCopy(container.backup.suggestedFileName()) }
+                },
+                onClick = onSaveCopy
+            )
         },
         { position ->
             NavigationRow(
                 position = position,
                 icon = Icons.Rounded.Devices,
                 title = stringResource(R.string.settings_backup_share),
-                text = stringResource(R.string.settings_backup_share_text)
-            ) {
-                scope.launch {
-                    val send = container.backup.shareIntent() ?: return@launch
-                    // Em tarefa própria: dentro da do Sigilo, a tela do app de destino (um e-mail sendo
-                    // escrito, por exemplo) seria destruída ao reabrir o Sigilo pelo ícone.
-                    val chooser = Intent.createChooser(send, resources.getString(R.string.settings_backup_share_title))
-                    activity?.startActivity(chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
-            }
+                text = stringResource(R.string.settings_backup_share_text),
+                onClick = onSendCopy
+            )
         }
     )
     if (backup.autoFailed) {
