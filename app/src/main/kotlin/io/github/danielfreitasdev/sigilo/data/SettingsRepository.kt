@@ -167,6 +167,24 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         return allowed
     }
 
+    /**
+     * Tira da contagem a tentativa que acabou de ser contada, quando ela não chegou a ser um palpite
+     * errado (o armazenamento falhou no meio). As tentativas anteriores continuam contadas, com a
+     * espera que já mereciam.
+     */
+    suspend fun forgiveUnlockAttempt() = store.edit { preferences ->
+        val attempts = ((preferences[FAILED_ATTEMPTS] ?: 0) - 1).coerceAtLeast(0)
+        if (attempts == 0) {
+            preferences.remove(FAILED_ATTEMPTS)
+            preferences.remove(BLOCK_WAIT)
+            preferences.remove(BLOCK_STARTED)
+            preferences.remove(BLOCK_BOOT)
+        } else {
+            preferences[FAILED_ATTEMPTS] = attempts
+            preferences[BLOCK_WAIT] = LockoutPolicy.waitMillisAfter(attempts)
+        }
+    }
+
     suspend fun resetFailedUnlocks() = store.edit {
         it.remove(FAILED_ATTEMPTS)
         it.remove(BLOCK_WAIT)

@@ -134,6 +134,34 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun `perdoar uma tentativa tira so ela da contagem e mantem a espera das anteriores`() = runTest {
+        val settings = repository()
+        repeat(5) { assertTrue(settings.recordUnlockAttempt(elapsedNow = 1_000, bootCount = 1)) }
+        assertTrue(settings.recordUnlockAttempt(elapsedNow = 40_000, bootCount = 1))
+        assertEquals(6, settings.current().failedUnlockAttempts)
+
+        settings.forgiveUnlockAttempt()
+
+        val after = settings.current()
+        assertEquals(5, after.failedUnlockAttempts)
+        // Volta a espera do quinto erro (30 s), e não a do sexto (1 min); nem some.
+        assertEquals(30_000, after.blockRemainingMillis(elapsedNow = 40_000, bootCount = 1))
+    }
+
+    @Test
+    fun `perdoar a unica tentativa deixa a contagem limpa`() = runTest {
+        val settings = repository()
+        assertTrue(settings.recordUnlockAttempt(elapsedNow = 1_000, bootCount = 1))
+
+        settings.forgiveUnlockAttempt()
+        settings.forgiveUnlockAttempt()
+
+        val after = settings.current()
+        assertEquals(0, after.failedUnlockAttempts)
+        assertEquals(0, after.blockRemainingMillis(elapsedNow = 1_000, bootCount = 1))
+    }
+
+    @Test
     fun `acertar a senha zera o contador e a espera`() = runTest {
         val repository = repository()
         repeat(7) { repository.recordUnlockAttempt(elapsedNow = 1_000, bootCount = 3) }

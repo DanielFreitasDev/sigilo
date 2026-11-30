@@ -118,8 +118,11 @@ class UnlockViewModel(
                     }
                 }
             } catch (_: IOException) {
-                // A tentativa continua contada: um erro de leitura não prova que a senha estava
-                // certa, e zerar aqui desligaria o freio para quem conseguisse provocar o erro.
+                // O armazenamento falhou: esta tentativa não chegou a ser um palpite errado (um
+                // palpite recusado pelo arquivo principal volta como "senha incorreta", e não como
+                // erro), então ela sai da contagem. As anteriores ficam: zerar tudo desligaria o
+                // freio, e deixar esta contada puniria o dono, com a senha certa, por um disco ruim.
+                settings.forgiveUnlockAttempt()
                 error = UnlockError.Storage
             } finally {
                 secret.fill('\u0000')

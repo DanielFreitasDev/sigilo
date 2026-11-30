@@ -192,7 +192,7 @@ class UnlockLockoutTest {
     }
 
     @Test
-    fun `erro de leitura do cofre nao zera a contagem de tentativas`() {
+    fun `erro de leitura do cofre nao conta a tentativa nem apaga as anteriores`() {
         runOnMainLooper {
             vault.create(master.toCharArray())
             vault.lock()
@@ -211,7 +211,39 @@ class UnlockLockoutTest {
         settle()
 
         assertEquals(UnlockError.Storage, viewModel.error)
-        assertEquals(3, attempts(), "o erro de leitura zerou a contagem")
+        // Nem 3 (a senha não chegou a ser testada) nem 0 (os dois erros de antes continuam valendo).
+        assertEquals(2, attempts())
+    }
+
+    @Test
+    fun `senha certa com o conteudo danificado e a copia ilegivel nao fica contada como erro`() {
+        runOnMainLooper {
+            vault.create(master.toCharArray())
+            vault.lock()
+            repeat(2) { assertTrue(settings.recordUnlockAttempt(clock.elapsed, clock.boot)) }
+        }
+        // A chave abre com a senha certa, mas o conteúdo cifrado está danificado; e a cópia interna
+        // não se deixa ler. O dono não errou a senha: não pode ser freado como quem erra.
+        val directory = folder.root.toPath().resolve("cofre")
+        val file = directory.resolve("vault.sgl")
+        val bytes = Files.readAllBytes(file)
+        bytes[bytes.size - 1] = (bytes[bytes.size - 1].toInt() xor 1).toByte()
+        Files.write(file, bytes)
+        Files.deleteIfExists(directory.resolve("vault.bak"))
+        Files.createDirectory(directory.resolve("vault.bak"))
+        val viewModel = unlockViewModel()
+        pumpUntil("as preferências") { viewModel.settingsLoaded }
+
+        repeat(3) {
+            viewModel.password.setTextAndPlaceCursorAtEnd(master)
+            viewModel.unlockWithPassword()
+            pumpUntil("a tentativa terminar") { !viewModel.busy }
+            settle()
+        }
+
+        assertEquals(UnlockError.Storage, viewModel.error)
+        assertEquals(2, attempts())
+        assertEquals(0, remainingBlock())
     }
 
     @Test
