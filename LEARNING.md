@@ -32,6 +32,7 @@ Leia as entradas relacionadas à tarefa. Os detalhes ficam em `docs/learning/`.
 - [Teste do componente não prova que a tela o usa](docs/learning/gotcha-teste-do-componente-nao-cobre-o-uso.md) — desfaça a correção e veja qual teste falha; se nenhum, o teste prova outra coisa.
 - [Tela padrão do Robolectric esconde botões](docs/learning/gotcha-robolectric-tela-pequena.md) — declare `qualifiers` de celular e role antes de clicar.
 - [waitUntil da regra de teste não faz o ViewModel andar](docs/learning/gotcha-waituntil-nao-adianta-o-looper.md) — condição que não consulta a árvore da tela não adianta o Looper; use `awaitUntil`.
+- [runBlocking na thread principal trava teste do Robolectric](docs/learning/gotcha-runblocking-na-thread-principal-do-teste.md) — com o escopo do app vivo, use `runOnMainLooper`; as tarefas de teste têm limite de 20 minutos.
 - [Provedor de documentos falha de jeitos fora do contrato](docs/learning/gotcha-provedor-de-documentos-falha-de-qualquer-jeito.md) — toda chamada ao destino do backup tem limite e vira falha avisada; "não li" não é "está diferente".
 - [Compose não avisa o teclado para não aprender](docs/learning/gotcha-teclado-aprende-campos-comuns.md) — a marca entra na raiz, por `PrivateKeyboard`; campo de diálogo se confere no emulador.
 - [Arquivo de verificação de dependências sai incompleto com o cache aquecido](docs/learning/gotcha-verificacao-de-dependencias.md) — gere com `GRADLE_USER_HOME` vazio e todas as tarefas do CI.

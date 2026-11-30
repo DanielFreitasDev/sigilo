@@ -81,6 +81,10 @@ debug-only test activity and fails for a reason unrelated to the code.
   that is not Apache 2.0, or a new bundled font, needs its text there, a row in `LEIA-ME.md` and an
   entry in `ThirdPartyLicensesTest`.
 - Lint runs with warnings as errors and the Kotlin compiler with `allWarningsAsErrors`.
+- In a Robolectric test that builds an `AppContainer` or a ViewModel, never call `runBlocking` on the
+  test (main) thread: use `runOnMainLooper` from `app/src/test/.../testing/MainLooper.kt`. Read
+  `docs/learning/gotcha-runblocking-na-thread-principal-do-teste.md`. Test tasks time out after 20
+  minutes; wrap long Gradle runs in `timeout` anyway.
 - Behaviour that needs a real Android (Keystore, native Argon2id, biometrics) is validated on an
   emulator; `docs/learning/reference-validacao-no-emulador.md` has the commands.
 - A `git worktree` created for an agent starts from `origin/main`, not from local commits that were

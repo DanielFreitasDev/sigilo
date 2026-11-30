@@ -1,0 +1,13 @@
+---
+name: runBlocking na thread principal trava teste do Robolectric
+description: Com o escopo do app ou um ViewModel vivos, um runBlocking no teste pode esperar para sempre; use runOnMainLooper, e as tarefas de teste têm limite de 20 minutos
+type: project
+category: gotcha
+date: 2026-11-30
+---
+Em teste do Robolectric que cria `AppContainer` ou ViewModel, não use `runBlocking`: use `runOnMainLooper` (`app/src/test/.../testing/MainLooper.kt`).
+
+**Problema/Contexto:** no Robolectric o teste roda na própria thread principal, e o Looper dela só anda quando o teste manda. O escopo do `AppContainer` é `Dispatchers.Main.immediate`, e o `BackupManager` começa a ler as preferências (DataStore) por ele assim que é criado. Um `runBlocking` no teste estaciona a thread principal; se o bloco depender de algo que uma dessas corrotinas ainda precisa concluir na thread principal, os dois esperam um pelo outro. Aconteceu em `ScreenTestBase.openVaultWith`, na gravação do nome de usuário, logo no começo de um teste: a execução completa ficou sete horas parada, sem falhar. O `runBlocking` não tem prazo, e o limite de 60 segundos do `runTest` do Compose não alcança uma thread estacionada.
+**Por que importa:** é raro (uma vez em dezenas de execuções completas), e por isso passa despercebido até travar o CI ou uma noite de trabalho. No app de verdade não acontece: o código de produção não tem nenhum `runBlocking`.
+**Como aplicar:** `runOnMainLooper { ... }` roda o bloco na thread principal e faz o Looper andar enquanto espera, com limite de tempo real (estourar é falha com mensagem). Só serve na thread principal: numa thread criada pelo teste, `runBlocking` continua certo. Testes que montam tudo com escopos próprios em `Dispatchers.Default` ou `IO` (`BackupManagerTest`, `BackupProviderFailuresTest`) não precisam dele. As tarefas de teste dos dois módulos têm `timeout` de 20 minutos no Gradle. Ao investigar um teste parado: `jstack` no processo "Gradle Test Executor" mostra em que linha a thread "SDK 36 Main Thread" está, e `jcmd <pid> GC.class_histogram` mostra quais continuações estão vivas.
+**Evidência:** em 2026-11-29, `jstack` de uma execução parada havia 25 mil segundos: thread principal em `BlockingCoroutine.joinBlocking`, chamada por `ScreenTestBase.openVaultWith`, e todas as outras threads ociosas; o histograma tinha uma `Message$Update` do DataStore pendente e a inicialização dele (`InitDataStore$doRun`) a meio caminho. A ordem exata dos eventos não foi reproduzida de propósito. Depois da troca, a suíte completa rodou três vezes seguidas (407 testes do app, cerca de 90 segundos de testes) sem travar.
