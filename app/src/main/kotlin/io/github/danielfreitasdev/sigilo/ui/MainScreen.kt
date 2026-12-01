@@ -227,7 +227,8 @@ fun MainScreen() {
                                     container.scope.launch {
                                         val seconds = container.settings.current().clipboardClearSeconds
                                         container.clipboard.copy(newPasswordLabel, newPassword, seconds)
-                                        snackbar.showSnackbar(resources.getString(R.string.change_saved, seconds))
+                                        val saved = resources.getString(R.string.change_saved, seconds)
+                                        snackbar.showCopied(saved, container.clipboard, resources)
                                     }
                                 }
                             )

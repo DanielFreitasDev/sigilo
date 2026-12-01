@@ -26,6 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowBuild
 import org.robolectric.shadows.ShadowSystemClock
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -144,6 +145,17 @@ class SecureClipboardTest {
         ShadowSystemClock.advanceBy(Duration.ofSeconds(31))
         receiver.onReceive(context, Intent())
         assertNull(copiedText())
+    }
+
+    @Test
+    fun `so em aparelho Samsung o historico de copias sobrevive a limpeza`() = scope.runTest {
+        val secure = SecureClipboard(context, backgroundScope, clock)
+        assertFalse(secure.historyOutlivesClear)
+
+        // O valor real vem em minúsculas ("samsung"); a comparação não depende disso.
+        ShadowBuild.setManufacturer("Samsung")
+
+        assertTrue(secure.historyOutlivesClear)
     }
 
     @Test

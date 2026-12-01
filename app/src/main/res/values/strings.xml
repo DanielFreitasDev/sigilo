@@ -20,6 +20,8 @@
     <string name="action_save">Salvar</string>
     <string name="action_show">Mostrar</string>
     <string name="copied_message">Copiado: %1$s. A área de transferência é limpa em %2$d s.</string>
+    <!-- Acrescentado aos avisos de cópia em aparelho Samsung, onde a limpeza não alcança o histórico. -->
+    <string name="copy_history_warning">Atenção: o histórico do teclado Samsung continua guardando o que foi copiado. Apague por lá.</string>
 
     <!-- Rótulos de senha -->
     <string name="label_password">Senha</string>

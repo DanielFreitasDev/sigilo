@@ -1,5 +1,7 @@
 package io.github.danielfreitasdev.sigilo.ui
 
+import android.content.res.Resources
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -12,6 +14,7 @@ import io.github.danielfreitasdev.sigilo.AppContainer
 import io.github.danielfreitasdev.sigilo.AppNotice
 import io.github.danielfreitasdev.sigilo.R
 import io.github.danielfreitasdev.sigilo.core.vault.VaultLockedException
+import io.github.danielfreitasdev.sigilo.security.SecureClipboard
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -54,6 +57,19 @@ class BackupPickers(val saveCopy: (suggestedName: String) -> Unit = {}, val choo
 val LocalBackupPickers = staticCompositionLocalOf { BackupPickers() }
 
 /**
+ * Mostra o aviso de que algo foi copiado. Onde o aparelho guarda um histórico de cópias que a
+ * limpeza não alcança ([SecureClipboard.historyOutlivesClear]), o aviso diz isso e fica mais tempo
+ * na tela: pede uma atitude do dono, e prometer só a limpeza seria mentir para ele.
+ */
+suspend fun SnackbarHostState.showCopied(message: String, clipboard: SecureClipboard, resources: Resources) {
+    if (clipboard.historyOutlivesClear) {
+        showSnackbar("$message ${resources.getString(R.string.copy_history_warning)}", duration = SnackbarDuration.Long)
+    } else {
+        showSnackbar(message)
+    }
+}
+
+/**
  * Devolve a ação "copiar segredo": copia marcando como sensível, agenda a limpeza da área de
  * transferência e avisa o usuário em quanto tempo ela acontece.
  */
@@ -71,7 +87,7 @@ fun rememberSecretCopier(): (label: String, secret: String) -> Unit {
                 container.clipboard.copy(label, secret, seconds)
                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 snackbar.currentSnackbarData?.dismiss()
-                snackbar.showSnackbar(resources.getString(R.string.copied_message, label, seconds))
+                snackbar.showCopied(resources.getString(R.string.copied_message, label, seconds), container.clipboard, resources)
             }
         }
     }

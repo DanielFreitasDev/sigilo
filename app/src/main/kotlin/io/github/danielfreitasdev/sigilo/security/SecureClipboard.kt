@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.PersistableBundle
 import androidx.core.content.edit
 import io.github.danielfreitasdev.sigilo.data.MonotonicClock
@@ -28,6 +29,15 @@ import kotlinx.coroutines.launch
 class SecureClipboard(context: Context, private val scope: CoroutineScope, private val clock: MonotonicClock) {
     private val appContext = context.applicationContext
     private var timer: Job? = null
+
+    /**
+     * Em aparelho Samsung o sistema guarda tudo o que é copiado num histórico à parte, o que aparece
+     * no teclado, sem prazo para sumir. A limpeza daqui só alcança a cópia atual: `clearPrimaryClip()`
+     * não mexe nesse histórico, e o Android não dá a um app comum como apagar um item dele. Onde isto
+     * é verdadeiro, quem copia avisa o dono em vez de prometer só a limpeza.
+     */
+    val historyOutlivesClear: Boolean
+        get() = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
 
     fun copy(label: String, secret: String, clearAfterSeconds: Int) {
         val delayMillis = clearAfterSeconds * 1000L

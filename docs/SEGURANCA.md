@@ -36,10 +36,15 @@ não protege**. Os termos técnicos são explicados na primeira vez em que apare
   (30 s por padrão). O app marca o conteúdo como sensível, mas outro app em primeiro plano pode lê-lo
   nesse intervalo. Se o app foi encerrado, a limpeza depende do alarme de reserva, que é inexato e
   pode atrasar. Quando o Android não deixa o app conferir o que está copiado, ele limpa mesmo assim.
-  Dois casos ficam de fora. Se você mesmo mandar o Android **forçar a parada** do app logo depois de
+  Três casos ficam de fora. Se você mesmo mandar o Android **forçar a parada** do app logo depois de
   copiar, o Android cancela também o alarme, e a senha fica copiada até o Sigilo ser aberto de novo.
-  E no Android 12 a marca de "conteúdo sensível" ainda não existe: o histórico de cópias do teclado
-  pode guardar a senha.
+  No Android 12 a marca de "conteúdo sensível" ainda não existe: o histórico de cópias do teclado
+  pode guardar a senha. E em **aparelhos Samsung**, também nas versões novas do Android, o sistema
+  guarda tudo o que é copiado num histórico próprio, o que aparece no teclado da Samsung em "Área
+  de transferência", sem prazo para sumir. A limpeza do Sigilo apaga a cópia atual, mas não alcança
+  esse histórico, e o Android não dá a um app comum como apagar um item dele. Num Samsung o app
+  avisa disso a cada cópia; apague a senha pelo próprio teclado depois de colar, ou leia a senha na
+  tela e digite em vez de copiar.
 - **Backup fora do aparelho.** O backup é cifrado, não escondido. Quem pegar o arquivo (uma pasta do
   Drive, um pendrive, um e-mail) pode tentar adivinhar a senha mestra no computador dele, sem limite
   de tentativas. O Argon2id encarece cada palpite, mas uma senha mestra fraca perde. Além disso,

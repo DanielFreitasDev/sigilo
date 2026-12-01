@@ -16,6 +16,9 @@ import io.github.danielfreitasdev.sigilo.ui.components.REVEAL_MILLIS
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Test
+import org.robolectric.shadows.ShadowBuild
+
+private const val SAMSUNG_HISTORY_WARNING = "o histórico do teclado Samsung continua guardando o que foi copiado"
 
 /**
  * Pedido do dono (o problema do GLPI): trocar a senha a cada dois meses, sem nunca repetir uma já
@@ -76,6 +79,44 @@ class PasswordChangeFlowUiTest : ScreenTestBase() {
         // Copiar a senha atual não troca nada.
         assertEquals("Primeira#1", entries().single().password)
         assertEquals(emptyList(), entries().single().history)
+    }
+
+    // --- o histórico de cópias da Samsung, que a limpeza não alcança ---
+
+    @Test
+    fun `em aparelho Samsung o aviso de copia diz que o historico do teclado guarda a copia`() {
+        ShadowBuild.setManufacturer("samsung")
+        openVaultWith(EntryDetails("GLPI") to "Primeira#1")
+        openChangePassword()
+
+        rule.onNodeWithContentDescription("Copiar senha atual").performClick()
+
+        waitFor("Copiado: Senha atual.", substring = true)
+        assertTrue(isShown(SAMSUNG_HISTORY_WARNING, substring = true), "prometer só a limpeza seria mentir: a Samsung guarda a cópia")
+    }
+
+    @Test
+    fun `fora da Samsung o aviso de copia nao fala do historico do teclado`() {
+        openVaultWith(EntryDetails("GLPI") to "Primeira#1")
+        openChangePassword()
+
+        rule.onNodeWithContentDescription("Copiar senha atual").performClick()
+
+        waitFor("Copiado: Senha atual.", substring = true)
+        assertTrue(!isShown(SAMSUNG_HISTORY_WARNING, substring = true), "o alerta só vale onde o histórico existe")
+    }
+
+    @Test
+    fun `em aparelho Samsung salvar e copiar a senha nova tambem avisa do historico do teclado`() {
+        ShadowBuild.setManufacturer("samsung")
+        openVaultWith(EntryDetails("GLPI") to "Primeira#1")
+        openChangePassword()
+
+        rule.onNodeWithText("Nova senha").performTextInput("Segunda#Senha-2")
+        rule.onNodeWithText("Salvar e copiar").performClick()
+
+        waitFor("Senha nova salva e copiada", substring = true)
+        assertTrue(isShown(SAMSUNG_HISTORY_WARNING, substring = true), "a senha nova também foi para o histórico da Samsung")
     }
 
     // --- reuso ---
