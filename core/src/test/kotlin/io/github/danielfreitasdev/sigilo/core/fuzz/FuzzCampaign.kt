@@ -206,7 +206,7 @@ private fun bigProbe(): Report {
     return report
 }
 
-/** Tempo de `fromWord` e do derivador da senha mestra para entradas enormes (a interface limita o campo; o núcleo não). */
+/** Tempo de `words` e do derivador da senha mestra para entradas enormes (a interface limita o campo; o núcleo não). */
 private fun wordProbe(): Report {
     val report = Report("palavra-enorme")
     val generator = io.github.danielfreitasdev.sigilo.core.generator.PasswordGenerator(java.util.Random(1))
@@ -223,18 +223,19 @@ private fun wordProbe(): Report {
     for ((name, make) in shapes) {
         for (n in listOf(10_000, 100_000, 1_000_000, 10_000_000)) {
             val word = make(n)
-            val spec = io.github.danielfreitasdev.sigilo.core.generator.WordPasswordSpec(
-                word,
-                io.github.danielfreitasdev.sigilo.core.generator.Difficulty.EXTREME
+            val spec = io.github.danielfreitasdev.sigilo.core.generator.WordPasswordSpec.preset(
+                io.github.danielfreitasdev.sigilo.core.generator.WordStrategy.CUSTOM,
+                io.github.danielfreitasdev.sigilo.core.generator.Difficulty.EXTREME,
+                customText = word
             )
             val t0 = System.nanoTime()
-            val result = generator.fromWord(spec)
+            val result = generator.words(spec)?.value
             val ms = (System.nanoTime() - t0) / 1_000_000
             val t1 = System.nanoTime()
             PasswordKdf.deriveKey(word.toCharArray(), ByteArray(16), FAST_PARAMS, spy)
             val kdfMs = (System.nanoTime() - t1) / 1_000_000
             report.executions++
-            report.notes += "$name, $n caracteres -> fromWord ${result?.length} chars em $ms ms; PasswordKdf.deriveKey $kdfMs ms"
+            report.notes += "$name, $n caracteres -> words ${result?.length} chars em $ms ms; PasswordKdf.deriveKey $kdfMs ms"
         }
     }
     return report

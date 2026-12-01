@@ -1,0 +1,15 @@
+---
+name: Teste de legibilidade media texto cortado pela rolagem e texto atrás da barra flutuante
+description: Um rótulo com só 4 px à vista saía com contraste 1:1, e fichas atrás da borda de cima da barra de navegação saíam esmaecidas; o teste passa a deixar os dois casos de fora
+type: project
+category: gotcha
+date: 2026-11-30
+---
+`LegibilityTestBase` só mede um texto se ao menos metade da altura dele estiver à vista (`MIN_VISIBLE_FRACTION`). A altura inteira vem de `SemanticsNode.size`; `boundsInRoot` devolve só a parte que a rolagem não cortou.
+
+**Problema/Contexto:** o teste recorta a região visível de cada texto e mede o contraste. Um texto cortado pela borda da área de rolagem entrava na medida com qualquer fatia de 4 px ou mais. Quando a fatia cai na margem de cima da linha, não há tinta nela: texto e fundo saem da mesma cor, 1,00:1, igual ao defeito de verdade que o teste existe para pegar (texto da cor do fundo).
+**Por que importa:** qualquer mudança que desloque o conteúdo de uma tela rolável alguns pixels pode derrubar o teste sem defeito nenhum. Aqui bastou encurtar a descrição de um modo do gerador.
+**Segundo caso, no mesmo dia:** o teste já deixava de fora o texto que rola por baixo da faixa presa ao pé, mas calculava o topo da faixa como "60 px acima do texto dela". Na barra de navegação o ícone fica sobre o rótulo, e a cápsula de vidro começa uns 90 px acima do texto: fichas que paravam nessa borda saíam esmaecidas pelo vidro (2,5:1 no tema claro) e eram medidas. O topo da faixa passa a considerar também o topo do botão ou da aba em que o texto está (`controlTop`).
+**Terceiro caso:** numa página rolada, o texto que passa por baixo do véu do alto (a barra de status e os 32 dp de esmaecimento que o `FloatingScaffold` desenha) também sai esmaecido de propósito. Até então nenhum teste media uma tela depois de rolar. O véu leva a marca `TOP_VEIL_TAG`, e o teste mede só a parte do texto abaixo dele, só na janela que o tem e só para texto que rola. A primeira versão desta regra descartava o texto inteiro que começasse no alto de qualquer tela, com ou sem véu: o revisor mostrou um parágrafo de 1,86:1 passando. Os controles negativos com rolagem (`LegibilityNegativeControlTest`) existem para isso não voltar.
+**Como aplicar:** não mexa no layout para "desviar" de uma falha assim, nem baixe o limite de contraste. A linha de resumo que o teste imprime conta quantos textos ficaram de fora por estarem cortados; o mínimo de textos medidos (`minimumTexts`) continua valendo, para o teste não passar sem medir nada.
+**Evidência:** em 2026-11-30, `LegibilityLightTest` e `LegibilityDarkTest`, teste "folha de sugestoes de senha e legivel": "Excelente" com 1,00:1, região `Rect(100, 2395, 275, 2399)` numa janela de 2400 px de altura. No teste novo do gerador com as opções abertas, tema claro: "Algumas" e "Muitas" com 2,59:1 e 2,53:1 em `y` de 2163 a 2216, atrás da borda da barra. No mesmo teste, depois de rolar: "Quantidade: 2 palavras" com 1,80:1 em `y` de 0 a 37, por baixo do véu. Com as três regras os testes passaram, e `LegibilityNegativeControlTest` continuou acusando o texto ilegível de verdade.

@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -91,6 +92,12 @@ val LocalBottomChrome = compositionLocalOf { 0.dp }
 
 /** Altura reservada no alto para os botões flutuantes, fora a barra de status. */
 private val TopChromeHeight = 64.dp
+
+/** Até onde, abaixo da barra de status, o véu do alto esmaece o conteúdo que rola por trás dele. */
+private val TopVeilFade = 32.dp
+
+/** Marca do véu do alto para os testes de legibilidade, que não medem o texto esmaecido por ele. */
+internal const val TOP_VEIL_TAG = "veu-do-alto"
 
 /**
  * Moldura das telas internas. O conteúdo ocupa a tela inteira e rola por baixo de botões de vidro
@@ -128,11 +135,12 @@ fun FloatingScaffold(
         }
         // Véu no alto: a faixa da barra de status fica praticamente opaca (relógio e ícones do
         // sistema precisam continuar legíveis) e o conteúdo some suavemente logo abaixo dela.
-        val veilHeight = statusBar + 32.dp
+        val veilHeight = statusBar + TopVeilFade
         Box(
             Modifier
                 .fillMaxWidth()
                 .height(veilHeight)
+                .testTag(TOP_VEIL_TAG)
                 .drawBehind {
                     val solidUntil = (statusBar / veilHeight).coerceIn(0f, 1f)
                     drawRect(

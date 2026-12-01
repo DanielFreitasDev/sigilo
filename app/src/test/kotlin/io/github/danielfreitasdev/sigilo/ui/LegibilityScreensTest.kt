@@ -3,6 +3,7 @@ package io.github.danielfreitasdev.sigilo.ui
 import android.app.Application
 import android.net.Uri
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,6 +18,7 @@ import io.github.danielfreitasdev.sigilo.core.model.EntryDetails
 import io.github.danielfreitasdev.sigilo.data.ThemeMode
 import io.github.danielfreitasdev.sigilo.testing.runOnMainLooper
 import java.io.ByteArrayInputStream
+import kotlin.test.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 
@@ -231,10 +233,39 @@ abstract class LegibilityScreens(theme: ThemeMode) : LegibilityTestBase(theme) {
         waitFor("Seu cofre está vazio")
         rule.onNodeWithText("Gerador").performClick()
         waitFor("Sugestões")
-        rule.onNodeWithText("Com palavra").performClick()
+        rule.onNodeWithText("Personalizada").performClick()
         waitFor("Digite uma palavra ou nome para receber sugestões.")
 
         assertLegible("gerador com palavra vazio", minimumTexts = 6)
+    }
+
+    @Test
+    fun `gerador com palavras, alerta de senha fraca e opcoes abertas e legivel`() {
+        openVaultWith()
+        launchThemed()
+        waitFor("Seu cofre está vazio")
+        rule.onNodeWithText("Gerador").performClick()
+        waitFor("Sugestões")
+        // Pela ação da semântica: com as opções abertas a página fica comprida, e um toque nas
+        // coordenadas de um controle rolado até a vista cairia na barra de navegação.
+        for (label in listOf("Memorável", "Fácil", "Mais opções")) {
+            rule.onNodeWithText(label).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        }
+        val alert = "Com estas opções saem senhas que quem conhece o método quebra em menos de um dia. " +
+            "Aumente a dificuldade ou a quantidade de palavras."
+        waitFor(alert)
+        rule.waitUntil(15_000) { anyTextMatches(Regex("^\\d+ bits$")) }
+
+        // Duas alturas da mesma página: as opções de estilo, e depois o alerta e as sugestões com os bits.
+        rule.onNodeWithText("Posição dos números e símbolos").performScrollTo()
+        assertLegible("gerador com palavras, opções", minimumTexts = 12)
+        // Rola até a segunda sugestão: o alerta, que vem antes das sugestões, fica acima da barra do pé.
+        rule.onAllNodes(hasText(" bits", substring = true))[1].performScrollTo()
+        assertTrue(
+            rule.onNodeWithText(alert).fetchSemanticsNode().boundsInRoot.bottom <
+                rule.onNodeWithText("Cofre").fetchSemanticsNode().boundsInRoot.top - 200f
+        )
+        assertLegible("gerador com palavras, alerta", minimumTexts = 8)
     }
 
     @Test

@@ -1,0 +1,327 @@
+# Substantivos do léxico do gerador de senhas do Sigilo.
+#
+# Cada cabeçalho "@ categoria gênero" vale para as palavras seguintes. A categoria diz em que frases
+# a palavra pode entrar ("suco de manga", "gato na varanda"); o gênero (m ou f) faz o adjetivo
+# concordar ("montanha verde", "pincel amarelo"). Os acentos ficam aqui para a lista poder ser lida
+# e revista; a senha sai sem eles, porque muitos sistemas recusam caracteres fora do ASCII.
+
+@ animal m
+gato cachorro tigre leão lobo urso macaco cavalo boi touro bezerro porco leitão carneiro cordeiro
+bode cabrito burro jumento camelo elefante rinoceronte hipopótamo crocodilo jacaré lagarto calango
+camaleão sapo grilo besouro gafanhoto vagalume caracol caramujo polvo golfinho tubarão peixe salmão
+atum bacalhau lambari tucunaré pirarucu tambaqui surubim bagre camarão caranguejo siri lagostim
+mexilhão marisco pinguim pelicano flamingo cisne ganso pato marreco peru galo pintinho pombo pardal
+canário periquito papagaio tucano gavião falcão corvo urubu condor avestruz pavão colibri sabiá
+curió rouxinol pintassilgo melro morcego rato camundongo esquilo coelho castor texugo gambá tatu
+tamanduá quati guaxinim ouriço furão coala canguru panda gorila chimpanzé orangotango babuíno mico
+sagui bugio lêmure leopardo jaguar puma lince guepardo chacal coiote cervo alce antílope búfalo
+bisão iaque dromedário javali tapir boto dinossauro dragão unicórnio grifo pégaso mamute escorpião
+cupim zangão ornitorrinco girino jabuti cágado pônei potro garanhão filhote cão corcel guará tuiuiú
+biguá mutum uirapuru bacurau azulão canarinho gaturamo tangará pirilampo mosquito marimbondo
+percevejo jacu macuco sanhaço xexéu japim socó inhambu caburé tiziu
+
+@ animal f
+onça pantera leoa girafa zebra vaca ovelha cabra égua mula galinha perdiz codorna coruja águia
+gaivota garça cegonha andorinha arara maritaca jandaia cacatua calopsita saracura seriema ema harpia
+abelha vespa formiga borboleta mariposa libélula joaninha cigarra aranha lagarta minhoca lesma
+centopeia baleia foca morsa lontra ariranha orca arraia sardinha tainha garoupa truta enguia moreia
+lula ostra lagosta tartaruga cobra serpente jiboia sucuri naja víbora iguana lagartixa salamandra
+capivara paca cutia anta preguiça raposa hiena doninha marmota toupeira lebre chinchila cobaia
+gazela corça lhama alpaca vicunha rena jaguatirica suçuarana irara fuinha zibelina fênix quimera
+medusa anêmona saúva tanajura mamangava jataí tilápia corvina pescada anchova manjuba traíra carpa
+gralha juriti patativa graúna araponga jaçanã marreca cotovia codorniz gata potranca novilha bezerra
+ovelhinha
+
+@ pessoa m
+pintor escritor poeta músico cantor dançarino bailarino ator palhaço malabarista equilibrista
+acrobata trapezista domador cozinheiro padeiro confeiteiro doceiro pasteleiro açougueiro peixeiro
+verdureiro quitandeiro leiteiro sorveteiro pipoqueiro garçom barista copeiro mordomo porteiro
+zelador faxineiro jardineiro lavrador agricultor fazendeiro vaqueiro peão boiadeiro tropeiro pastor
+pescador marinheiro capitão almirante timoneiro remador navegador piloto aviador astronauta
+cosmonauta paraquedista motorista chofer taxista caminhoneiro maquinista ferroviário carteiro
+mensageiro entregador bombeiro soldado sargento tenente coronel general cavaleiro escudeiro arqueiro
+guerreiro gladiador samurai ninja pirata corsário bandeirante explorador viajante peregrino
+andarilho nômade turista alpinista escalador mergulhador nadador surfista velejador ciclista
+corredor maratonista atleta ginasta lutador boxeador esgrimista jogador goleiro zagueiro atacante
+artilheiro técnico treinador árbitro juiz advogado promotor escrivão tabelião notário despachante
+contador auditor economista banqueiro bancário tesoureiro comerciante vendedor lojista mercador
+ambulante empresário gerente diretor presidente ministro senador deputado vereador prefeito
+governador embaixador cônsul diplomata rei príncipe duque conde barão marquês imperador faraó sultão
+xeique czar cacique pajé xamã druida mago feiticeiro bruxo alquimista astrólogo profeta filósofo
+pensador cientista físico químico biólogo botânico zoólogo geólogo astrônomo matemático estatístico
+engenheiro arquiteto urbanista agrimensor topógrafo cartógrafo geógrafo historiador arqueólogo
+antropólogo sociólogo psicólogo médico cirurgião dentista enfermeiro boticário veterinário professor
+mestre doutor aluno estudante calouro veterano tutor livreiro editor revisor tradutor intérprete
+jornalista repórter redator cronista colunista locutor radialista apresentador fotógrafo
+cinegrafista cineasta roteirista dramaturgo figurinista cenógrafo escultor ceramista oleiro artesão
+ourives joalheiro relojoeiro sapateiro alfaiate costureiro tecelão tapeceiro bordador chapeleiro
+marceneiro carpinteiro pedreiro vidraceiro serralheiro ferreiro funileiro latoeiro soldador
+eletricista encanador torneiro fresador operário mineiro garimpeiro lenhador seringueiro carvoeiro
+barqueiro balseiro canoeiro jangadeiro gondoleiro cocheiro carroceiro ferrador tratador apicultor
+viticultor floricultor horticultor granjeiro moleiro cervejeiro vinicultor enólogo anfitrião hóspede
+convidado amigo colega parceiro sócio companheiro camarada irmão primo tio sobrinho padrinho
+afilhado neto bisneto pai filho marido noivo namorado menino garoto rapaz moço homem senhor
+cavalheiro cidadão morador habitante nativo forasteiro estrangeiro visitante herói campeão vencedor
+líder chefe patrão dono guardião defensor vigilante detetive investigador espião agente inspetor
+delegado xerife maestro regente compositor violinista pianista guitarrista baterista flautista
+trompetista saxofonista sanfoneiro violeiro repentista cantador seresteiro sambista passista
+ritmista folião coreógrafo mímico ventríloquo ilusionista faquir gênio duende gnomo elfo ogro
+ciclope centauro fauno sátiro titã anjo querubim lobisomem saci curupira androide ciborgue marciano
+viking caubói gaúcho sertanejo matuto ribeirinho pantaneiro escoteiro bandolinista trovador
+menestrel bardo arauto pajem vassalo fidalgo escriba copista monge frade abade bispo cardeal
+sacristão ermitão eremita discípulo aprendiz novato estagiário ajudante assistente auxiliar
+secretário bedel reitor decano catedrático palestrante orador narrador contista romancista novelista
+biógrafo ensaísta crítico curador colecionador antiquário leiloeiro avaliador perito
+
+@ pessoa f
+pintora escritora poetisa cantora dançarina bailarina atriz cozinheira padeira confeiteira doceira
+costureira bordadeira rendeira tecelã fiandeira lavadeira arrumadeira camareira governanta
+enfermeira parteira médica doutora professora mestra aluna diretora rainha princesa duquesa condessa
+baronesa marquesa imperatriz sultana czarina dama donzela madame senhora senhorita moça menina
+garota mulher mãe filha irmã prima tia sobrinha madrinha afilhada neta esposa noiva namorada amiga
+parceira sócia companheira heroína campeã vencedora patroa dona guardiã fada bruxa feiticeira maga
+sacerdotisa pitonisa sibila cartomante ninfa sereia musa deusa valquíria amazona guerreira arqueira
+caçadora capitã aviadora engenheira arquiteta advogada juíza promotora delegada fotógrafa escultora
+artesã florista jardineira lavradora fazendeira pastora pescadora quitandeira vendedora balconista
+telefonista secretária livreira editora tradutora estilista manicure cabeleireira maquiadora
+psicóloga pediatra veterinária bióloga astrônoma harpista soprano maestrina compositora nadadora
+corredora jogadora goleira treinadora árbitra sentinela testemunha criança pessoa celebridade
+autoridade majestade alteza excelência eminência visita plateia torcida turma equipe tripulação
+orquestra banda fanfarra tropa patrulha caravana comitiva multidão família vizinhança freguesia
+clientela audiência assembleia
+
+@ comida m
+pão queijo arroz feijão macarrão espaguete nhoque ravióli cuscuz angu pirão bife filé churrasco
+ensopado guisado refogado estrogonofe hambúrguer sanduíche quibe croquete rissole salgadinho
+torresmo bacon presunto salame lombo pernil ovo brigadeiro cajuzinho quindim manjar chocolate
+caramelo merengue chiclete confeito chantili requeijão cereal trigo centeio farelo fubá polvilho
+amido fermento talharim capelete canelone lámen sushi sashimi tempurá taco burrito nacho falafel
+homus kebab croissant brioche waffle donut cupcake brownie muffin cookie panetone chocotone
+rocambole acarajé vatapá abará bobó tutu tacacá virado mocotó sarapatel churros beiju torrone
+alfajor sagu curau mugunzá petisco aperitivo lanche almoço banquete piquenique rodízio café leite
+refresco refrigerante cappuccino expresso mate chimarrão tereré vinho champanhe espumante conhaque
+uísque rum gim saquê quentão ponche coquetel drinque néctar smoothie frapê achocolatado provolone
+gorgonzola parmesão cheddar tofu rolinho espetinho frango peito toucinho paio chouriço salpicão
+vinagrete tabule antepasto canapé folhado
+
+@ comida f
+macarronada feijoada moqueca peixada galinhada rabada dobradinha carne linguiça salsicha mortadela
+costela picanha alcatra maminha fraldinha coxinha tapioca paçoca cocada rapadura goiabada marmelada
+bananada mariola queijadinha broa rosca bisnaga baguete torrada polenta maionese margarina nata
+coalhada ricota muçarela granola aveia quinoa chia linhaça pipoca canja omelete merenda marmita ceia
+refeição sobremesa guloseima iguaria guarnição porção fatia migalha água limonada laranjada cerveja
+cachaça caipirinha sidra tequila vodca sangria gemada garapa cajuína soda kombucha infusão bebida
+comida janta fritada rabanada cuca fogaça paella tortilha empanada guacamole
+
+@ preparo m
+suco bolo sorvete chá pudim creme picolé licor molho purê bolinho pastel pavê xarope caldo biscoito
+iogurte pirulito bombom recheio mingau patê óleo vinagre suflê flan risoto crepe strudel empadão
+glacê fondue carpaccio ceviche cozido ensopadinho pãozinho enroladinho folheado
+
+@ preparo f
+torta geleia sopa salada vitamina calda empada compota bolacha gelatina bala trufa cobertura farofa
+pamonha canjica esfirra panqueca farinha pasta manteiga conserva mousse quiche batida essência pizza
+lasanha papinha raspadinha fritura caldeirada salmoura marinada
+
+@ fruta m
+abacaxi abacate caju coco limão melão mamão morango pêssego figo kiwi maracujá jambo jenipapo
+cupuaçu açaí guaraná bacuri buriti murici umbu cajá araçá sapoti marmelo damasco tamarindo mirtilo
+tomate pepino chuchu jiló maxixe nabo rabanete aipo salsão brócolis repolho espinafre agrião
+almeirão inhame cará aipim milho amendoim pinhão pistache cacau cogumelo aspargo palmito broto pequi
+caqui cambuci bacaba tucumã ingá jatobá pimentão quiabo rábano
+
+@ fruta f
+maçã banana laranja tangerina mexerica bergamota lima uva pera manga melancia goiaba jabuticaba
+pitanga acerola carambola graviola pinha atemoia jaca mangaba seriguela cereja ameixa framboesa
+amora groselha romã nectarina lichia tâmara azeitona castanha noz avelã amêndoa abóbora abobrinha
+berinjela beterraba cenoura batata mandioca mandioquinha cebola alface couve acelga chicória
+escarola rúcula ervilha lentilha vagem soja fava alcachofra endívia pupunha macaúba toranja cidra
+nêspera pitaia pitomba sapucaia cagaita gabiroba uvaia grumixama
+
+@ tempero m
+sal açúcar mel melado alho orégano manjericão alecrim tomilho louro coentro cominho açafrão gengibre
+cravo anis cardamomo curry urucum colorau azeite ketchup shoyu missô wasabi tahine gergelim endro
+funcho estragão zimbro tempero
+
+@ tempero f
+canela pimenta baunilha hortelã menta salsa salsinha cebolinha páprica mostarda sálvia cúrcuma
+manjerona segurelha alcaparra alfavaca erva especiaria
+
+@ planta m
+ipê jacarandá cedro pinheiro carvalho eucalipto bambu coqueiro cajueiro limoeiro abacateiro mamoeiro
+cafeeiro pessegueiro salgueiro cipreste abeto olmo freixo álamo plátano baobá juazeiro umbuzeiro
+jequitibá angico mogno jasmim girassol lírio crisântemo antúrio gerânio narciso jacinto lótus cacto
+trevo musgo líquen cipó capim junco feno arbusto galho ramo tronco caule espinho bonsai manacá
+hibisco canavial cafezal bambuzal pinheiral roseiral laranjal arrozal milharal trigal coqueiral
+seringal
+
+@ planta f
+rosa margarida violeta orquídea tulipa camélia azaleia hortênsia dália begônia bromélia gardênia
+magnólia papoula lavanda alfazema açucena gérbera petúnia peônia flor árvore palmeira goiabeira
+laranjeira bananeira pitangueira amoreira figueira oliveira macieira parreira videira roseira
+trepadeira samambaia avenca hera folha raiz semente pétala espiga relva grama moita sebe seiva
+araucária aroeira sibipiruna paineira quaresmeira embaúba castanheira carnaúba babosa arruda losna
+camomila cidreira melissa mangueira jaqueira pereira cerejeira ameixeira nogueira aveleira
+
+@ natureza m
+sol mar rio lago oceano céu vento trovão raio relâmpago orvalho nevoeiro granizo gelo vulcão deserto
+vale monte morro pico penhasco rochedo abismo desfiladeiro cânion planalto pântano brejo mangue
+bosque campo prado pasto cerrado sertão litoral recife coral atol arquipélago golfo estreito delta
+estuário riacho córrego ribeirão regato igarapé remanso redemoinho tufão furacão ciclone tornado
+vendaval temporal aguaceiro chuvisco luar horizonte poente eclipse cometa meteoro asteroide planeta
+universo cosmos firmamento zênite equador trópico polo hemisfério continente iceberg gêiser oásis
+barranco seixo cascalho pedregulho fóssil eco clarão fogo calor mormaço arrebol relevo solo subsolo
+manancial banhado charco lodo limo
+
+@ natureza f
+lua estrela nuvem chuva neve brisa ventania tempestade tormenta garoa neblina névoa geada montanha
+serra colina duna praia ilha península baía enseada lagoa cachoeira cascata corredeira fonte
+nascente correnteza maré onda espuma areia terra rocha gruta caverna floresta selva mata campina
+savana tundra estepe pradaria restinga caatinga chapada cordilheira geleira encosta planície várzea
+clareira galáxia constelação nebulosa órbita atmosfera faísca chama brasa fumaça lava cratera fenda
+falésia costa margem foz gota poça lama sombra penumbra luz claridade escuridão natureza paisagem
+vertente ravina grota nevasca avalanche enchente estiagem ressaca maresia
+
+@ objeto m
+anel colar pingente broche relógio chapéu boné gorro lenço cachecol casaco paletó terno colete
+vestido sapato tênis chinelo tamanco cinto bolso botão zíper leque espelho pente sabonete perfume
+batom travesseiro lençol cobertor tapete sofá banco tamborete armário baú cofre cabide quadro vaso
+jarro pote prato copo cálice garfo talher bule fogão forno ventilador abajur lustre candelabro
+castiçal lampião pavio fósforo isqueiro livro caderno diário bloco lápis giz pincel estojo compasso
+esquadro envelope selo carimbo bilhete cartão jornal gibi mapa globo atlas dicionário álbum retrato
+pôster calendário ábaco telefone celular rádio televisor computador teclado microfone gravador
+projetor telescópio microscópio binóculo termômetro barômetro cronômetro pêndulo ímã martelo serrote
+alicate prego parafuso machado facão canivete formão torno esmeril balde regador ancinho rastelo
+arado trator carro ônibus caminhão trem bonde metrô navio barco veleiro bote caiaque iate submarino
+avião helicóptero balão foguete planador dirigível jipe furgão triciclo patinete skate patim trenó
+violão piano violino tambor pandeiro berimbau cavaquinho bandolim banjo alaúde órgão acordeão
+saxofone trompete trombone clarinete oboé fagote flautim xilofone triângulo chocalho agogô tamborim
+atabaque apito sino gongo dado dominó baralho xadrez tabuleiro pião ioiô bambolê estilingue
+carrossel balanço brinquedo boneco robô carrinho barquinho troféu escudo capacete elmo arco tridente
+cetro trono brasão estandarte pergaminho papiro amuleto talismã totem ídolo tesouro diamante rubi
+topázio quartzo ônix camafeu medalhão relicário cadeado ferrolho trinco tijolo azulejo ladrilho cano
+fio barbante cordão laço novelo carretel dedal alfinete retalho remendo saco pacote embrulho
+presente cesto balaio caixote engradado barril tonel galão frasco tubo funil coador ralador abridor
+rolo pilão moedor batedor tacho caldeirão bumerangue anzol arpão remo leme mastro casco pneu volante
+motor pedal guidão selim freio radar sonar satélite drone chip circuito transistor resistor plugue
+interruptor fusível gerador dínamo painel sensor laser holograma lacre rótulo crachá distintivo
+emblema fantoche bilboquê estribo arreio cabresto berrante tacape cocar bodoque aquecedor radiador
+exaustor aspirador secador grampo clipe elástico zarcão rodo esfregão espanador tapume andaime
+guindaste trampolim trapézio halter haltere kimono quimono uniforme avental macacão pijama roupão
+suéter moletom cardigã blazer sobretudo capuz xale turbante véu manto
+
+@ objeto f
+chave mesa cadeira poltrona cama rede cortina almofada toalha colcha manta esteira estante
+prateleira gaveta cômoda penteadeira caixa cesta bolsa mala mochila carteira sacola garrafa xícara
+caneca tigela bandeja panela frigideira chaleira jarra moringa taça colher faca concha peneira tábua
+vassoura escova esponja lâmpada lanterna vela tocha lamparina caneta borracha régua tesoura cola
+agulha linha fita corda corrente âncora bússola balança lupa lente câmera filmadora bateria pilha
+tomada antena tela impressora calculadora máquina ferramenta enxada foice picareta broca furadeira
+lixa escada roda engrenagem mola alavanca roldana hélice turbina bicicleta motocicleta moto carroça
+carruagem charrete canoa jangada balsa lancha caravela nave espaçonave cápsula sonda flauta harpa
+lira gaita sanfona viola guitarra corneta tuba trompa cítara cuíca zabumba castanhola marimba
+ocarina bola peteca pipa bolinha boneca marionete máscara fantasia coroa tiara joia pérola esmeralda
+safira ametista turmalina opala pulseira aliança medalha moeda cédula carta revista enciclopédia
+fotografia pintura escultura estátua gravura moldura tapeçaria bandeira flâmula faixa placa etiqueta
+camisa camiseta blusa saia calça bermuda jaqueta capa túnica bata meia luva bota sandália sapatilha
+gravata echarpe estola mantilha fivela presilha peruca espada lança flecha adaga armadura catapulta
+ampulheta sineta campainha buzina sirene matraca vara isca tarrafa gaiola coleira sela rédea
+ferradura espora cabaça cuia gamela rolha tampa alça dobradiça maçaneta fechadura tranca grade telha
+viga pia torneira banheira ducha palheta baqueta partitura batuta claquete lousa apostila cartilha
+agenda prancheta maquete miniatura réplica relíquia bugiganga tralha engenhoca geringonça traquitana
+alfaia vasilha cumbuca lancheira merendeira térmica geladeira batedeira torradeira cafeteira
+sanduicheira fritadeira lavadora secadora enceradeira luminária arandela lanterninha persiana
+veneziana catraca roleta vitrola radiola parabólica
+
+@ lugar m
+jardim quintal pomar parque museu teatro cinema circo estádio ginásio mercado armazém empório bazar
+celeiro galpão estábulo curral galinheiro moinho farol castelo palácio templo mosteiro convento
+santuário claustro pátio terraço sótão porão salão quarto escritório ateliê estúdio laboratório
+observatório planetário aquário zoológico viveiro orquidário herbário porto cais píer trapiche
+estaleiro aeroporto hangar terminal túnel viaduto beco calçadão bulevar mirante belvedere coreto
+quiosque bistrô restaurante refeitório hotel albergue chalé casebre sobrado casarão engenho sítio
+rancho arraial povoado vilarejo bairro centro subúrbio distrito condado reino império país labirinto
+esconderijo refúgio abrigo acampamento ninho covil telhado alpendre vestíbulo saguão degrau portal
+portão muro poço açude chafariz campanário elevador balcão palco picadeiro camarim camarote
+anfiteatro auditório coliseu fórum cartório consultório ambulatório hospital internato colégio liceu
+seminário campus pavilhão estande pombal canil gatil apiário haras hipódromo autódromo velódromo
+sambódromo obelisco monumento pórtico átrio adro cruzamento caminho
+
+@ lugar f
+casa cozinha sala varanda sacada janela porta garagem oficina fábrica usina padaria confeitaria
+livraria biblioteca escola creche faculdade academia igreja capela catedral torre fortaleza muralha
+ponte estrada rua avenida alameda viela ladeira praça esquina calçada trilha vereda picada rodovia
+ferrovia estação rodoviária plataforma feira quitanda mercearia farmácia sorveteria lanchonete
+cantina taverna pousada hospedaria estalagem cabana choupana palhoça oca maloca tenda barraca vila
+aldeia cidade metrópole capital província colônia fazenda chácara granja horta estufa plantação
+lavoura vinha mina pedreira arena pista quadra piscina sauna galeria vitrine loja butique adega
+despensa lavanderia lareira chaminé cerca porteira marina doca represa barragem eclusa passarela
+escadaria rampa cúpula abóbada sacristia clausura cela enfermaria portaria bilheteria tesouraria
+prefeitura câmara embaixada alfândega fronteira divisa periferia redondeza pracinha ruela
+encruzilhada rotatória marginal orla beira
+
+@ material m
+ouro bronze cobre ferro aço chumbo estanho zinco níquel alumínio titânio mercúrio cristal vidro
+mármore granito basalto arenito calcário barro gesso cimento concreto asfalto papel papelão couro
+veludo cetim linho algodão feltro tricô crochê brim jeans náilon plástico isopor acrílico vinil
+marfim âmbar carvão grafite carbono enxofre silício cobalto magnésio urânio hélio neônio vapor piche
+verniz esmalte látex vime sisal cânhamo ébano pinho metal mineral tecido latão arame alabastro jaspe
+jade pano trapo tule tafetá brocado fórmica zircônio tungstênio manganês cromo lítio sódio potássio
+cálcio iodo flúor cloro argônio xenônio césio bário
+
+@ material f
+prata platina pedra madeira palha seda renda lona juta porcelana cerâmica argila louça cortiça cera
+parafina argamassa brita lata fibra cartolina celulose turfa ardósia casca pelúcia flanela malha
+chita cambraia resina tinta cal massa liga sucata ferrugem purpurina lantejoula miçanga serragem
+palhinha taquara taboca piaçava
+
+@ tempo m
+verão inverno outono dia mês ano século milênio instante momento minuto domingo sábado feriado
+janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro amanhecer
+anoitecer entardecer crepúsculo alvorecer natal carnaval recreio intervalo fim começo início passado
+futuro semestre trimestre bimestre decênio aniversário jubileu solstício equinócio ocaso turno
+expediente plantão serão
+
+@ tempo f
+primavera manhã tarde noite madrugada aurora alvorada véspera semana quinzena década hora época era
+temporada páscoa quaresma folga pausa infância juventude velhice eternidade antiguidade atualidade
+posteridade segunda terça quarta quinta sexta sesta vigília
+
+@ abstrato m
+sonho segredo mistério enigma desejo destino acaso amor carinho afeto abraço beijo sorriso riso
+suspiro silêncio sossego descanso sono cochilo passeio encontro convite milagre encanto feitiço
+truque palpite conselho recado aviso sinal símbolo código número nome apelido título verso poema
+conto mito provérbio ditado refrão ritmo acorde tom timbre som ruído barulho estalo brilho reflexo
+vulto rastro vestígio rumo desvio retorno regresso impulso salto pulo passo voo mergulho giro
+tropeço empurrão abalo susto espanto assombro orgulho respeito talento dom jeito capricho zelo
+cuidado juízo pensamento raciocínio plano projeto esboço rascunho modelo exemplo padrão molde
+formato tamanho peso volume limite espaço lugar canto lado fundo topo cume auge ápice clímax triunfo
+sucesso êxito prêmio mérito lucro ganho bônus troco desconto preço valor custo saldo negócio acordo
+trato pacto tratado contrato voto juramento compromisso costume hábito festejo baile sarau recital
+concerto espetáculo desfile cortejo torneio campeonato jogo duelo desafio teste exame concurso
+sorteio empate placar gol ponto lance drible passe chute humor ânimo fôlego vigor ímpeto entusiasmo
+fervor ardor apreço louvor elogio aplauso agrado mimo afago aconchego conforto alívio consolo amparo
+apoio socorro auxílio favor benefício proveito progresso avanço recuo atraso adiamento prazo dilema
+impasse enredo roteiro capítulo episódio prefácio epílogo desfecho argumento motivo propósito
+intuito objetivo alvo foco tema assunto tópico detalhe pormenor resumo relato registro arquivo
+documento cadastro índice sumário glossário alfabeto idioma dialeto sotaque vocabulário discurso
+sermão brinde pedido apelo convênio
+
+@ abstrato f
+sorte alegria saudade coragem ideia aventura viagem jornada amizade paixão ternura esperança paz
+harmonia beleza graça magia lenda fábula história poesia canção melodia cantiga balada sinfonia
+ópera valsa ciranda quadrilha serenata rima prosa palavra frase letra sílaba vogal lição tarefa
+missão descoberta invenção criação arte ciência memória recordação imaginação intuição razão emoção
+sensação surpresa novidade notícia mensagem resposta dúvida certeza verdade promessa confiança
+lealdade bondade gentileza paciência prudência sabedoria humildade vontade força energia vitória
+conquista glória fama honra virtude liberdade justiça ordem regra forma cor textura fragrância
+doçura leveza firmeza pressa demora rotina mudança virada reviravolta travessia fuga partida chegada
+ida vinda folia farra algazarra travessura brincadeira piada anedota charada gargalhada risada
+careta mania moda fase etapa meta vida saúde idade riqueza fortuna herança oferta troca venda compra
+festa celebração homenagem cerimônia formatura estreia gincana maratona regata corrida largada
+disputa jogada façanha proeza bravura ousadia audácia astúcia esperteza destreza perícia habilidade
+maestria vocação inspiração devoção gratidão compaixão candura pureza nobreza grandeza franqueza
+clareza delicadeza sutileza fineza simpatia empatia cortesia fidalguia utopia ilusão visão impressão
+opinião sugestão proposta questão solução decisão escolha opção chance ocasião oportunidade sina
+saga epopeia odisseia crônica trama intriga peripécia cantoria batucada seresta toada modinha
+embolada marchinha

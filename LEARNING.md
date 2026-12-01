@@ -8,6 +8,7 @@ Leia as entradas relacionadas à tarefa. Os detalhes ficam em `docs/learning/`.
 - [Texto preto no tema escuro nas telas fora de um Surface](docs/learning/bug-texto-preto-no-tema-escuro.md) — o padrão do Compose é preto; o tema fornece `LocalContentColor` e os dois temas são conferidos.
 - [Avisos do app nunca apareciam na tela](docs/learning/bug-avisos-nunca-apareciam.md) — zerar a chave de um `LaunchedEffect` dentro dele cancela o próprio efeito; limpe o aviso depois de exibido.
 - [Backup vazio quando o cofre trancava durante a escolha da pasta](docs/learning/bug-backup-vazio-ao-trancar.md) — resultado de tela do sistema é tratado na Activity e vira aviso; nunca numa tela do Compose.
+- [Garantir um de cada tipo e embaralhar enviesava a senha aleatória](docs/learning/bug-vies-na-senha-aleatoria.md) — sorteie tudo e refaça enquanto faltar um tipo; construir a senha já cumprindo a exigência dá mais chance a algumas.
 
 ## Pegadinhas de ambiente, dependências e bibliotecas
 - [Campo seguro do Compose expõe a senha à acessibilidade](docs/learning/gotcha-campo-seguro-acessibilidade.md) — use sempre `SecretField`; o `SecureTextField` puro deixa o texto real em `editableText` e `inputText`.
@@ -26,6 +27,7 @@ Leia as entradas relacionadas à tarefa. Os detalhes ficam em `docs/learning/`.
 - [Campo em foco fica atrás da barra flutuante ou do teclado](docs/learning/gotcha-campo-em-foco-atras-da-barra.md) — `imePadding()` na raiz e `BringIntoViewSpec` mirando a faixa livre.
 - [Fonte do sistema ampliada corta rótulos que dividem uma faixa](docs/learning/gotcha-fonte-ampliada-corta-rotulos.md) — use `fittingStyle`; o teste só mede certo com `@GraphicsMode(NATIVE)`.
 - [captureToImage de diálogo devolve a janela principal no Robolectric](docs/learning/gotcha-robolectric-captura-de-dialogo.md) — desenhe a view da própria janela num bitmap.
+- [Teste de legibilidade media texto cortado pela rolagem e texto atrás da barra flutuante](docs/learning/gotcha-legibilidade-texto-cortado-pela-rolagem.md) — os dois casos ficam de fora da medida; não desloque o layout para escapar.
 - [APK de release não sai idêntico a cada build](docs/learning/gotcha-apk-de-release-varia.md) — o APK leva o hash do commit e o R8 alterna entre duas saídas equivalentes; não afirme "determinístico".
 - [Com o esquema v3 ligado, o APK sai sem o v2](docs/learning/gotcha-assinatura-v3-sem-v2.md) — esperado com `minSdk` 31; atualiza por cima de um APK v2 com o mesmo certificado.
 - [Diálogo e folha são janelas próprias do Android](docs/learning/gotcha-dialogo-e-janela-propria.md) — cobertura e recuo do teclado não os alcançam; use `SigiloAlertDialog` e `SigiloBottomSheet`.
@@ -38,6 +40,8 @@ Leia as entradas relacionadas à tarefa. Os detalhes ficam em `docs/learning/`.
 - [Compose não avisa o teclado para não aprender](docs/learning/gotcha-teclado-aprende-campos-comuns.md) — a marca entra na raiz, por `PrivateKeyboard`; campo de diálogo se confere no emulador.
 - [Arquivo de verificação de dependências sai incompleto com o cache aquecido](docs/learning/gotcha-verificacao-de-dependencias.md) — gere com `GRADLE_USER_HOME` vazio e todas as tarefas do CI.
 - [CI falha com 429 do Maven Central ao baixar dependência](docs/learning/gotcha-ci-429-do-maven-central.md) — limite do repositório sobre o executor do GitHub; rode de novo o job, sem mexer no build.
+- [Teste de compartilhar o cofre falha de vez em quando](docs/learning/gotcha-teste-de-compartilhar-instavel.md) — a vigia do cofre pode apagar a cópia recém-criada; rode de novo antes de culpar a mudança em curso.
+- [Toque do teste de tela cai na barra de navegação flutuante](docs/learning/gotcha-toque-do-teste-cai-na-barra-flutuante.md) — em página comprida, clique pela ação da semântica; `performClick` troca de aba e o teste falha longe da causa.
 
 ## Decisões de arquitetura
 - [Uma cor de marca só, o jade](docs/learning/decision-uma-cor-de-marca.md) — âmbar e vermelho só para atenção e perigo; o dono rejeitou as cores demais da 1.0.0.
@@ -47,6 +51,8 @@ Leia as entradas relacionadas à tarefa. Os detalhes ficam em `docs/learning/`.
 - [Ajuste que abre uma porta para depois pede a senha mestra](docs/learning/decision-porta-aberta-pede-senha-mestra.md) — biometria, capturas e toda saída do cofre do app; fechar uma porta não pede nada.
 - [Arquivo de fora só contribui com conteúdo conferido](docs/learning/decision-arquivo-de-fora-so-contribui-conteudo.md) — a restauração gera cabeçalho e chave novos; o cofre local nunca é recusado por conteúdo.
 - [Revisão independente até uma rodada sem defeito de produção](docs/learning/decision-revisar-ate-a-rodada-sem-defeito.md) — cinco rodadas seguidas acharam defeito na correção da anterior; o critério de parada é a rodada limpa.
+- [A nota de uma sugestão com palavras tem a entropia da receita como teto](docs/learning/decision-teto-da-receita-do-gerador.md) — o zxcvbn segue sendo a escala; escolha que pode não deixar marca na senha não conta bits.
+- [Léxico próprio, com gênero e categoria](docs/learning/decision-lexico-proprio-com-classes.md) — frases com concordância pedem palavras classificadas; forma em duas classes é recusada na leitura.
 
 ## Abordagens que NÃO funcionaram
 

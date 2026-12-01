@@ -1,0 +1,61 @@
+# Outras palavras do léxico do gerador de senhas do Sigilo.
+#
+# Entram só no sorteio das frases-senha (palavras independentes), para a lista ser grande e variada:
+# verbos no infinitivo, numerais, advérbios e interjeições.
+
+@ palavra
+abrir fechar ligar desligar passar parar virar dobrar cruzar contornar rondar vigiar ajudar
+perguntar debater beijar acariciar dedilhar buzinar acelerar frear estacionar conduzir desembarcar
+atracar ancorar emergir boiar afundar transbordar escorrer gotejar pingar chover nevar ventar
+trovejar relampejar esfriar esquentar congelar derreter ferver borbulhar evaporar secar molhar
+brotar germinar murchar amadurecer cair balançar oscilar piscar cintilar reluzir queimar arder
+acender iluminar escurecer clarear engolir enterrar pesquisar pesar somar contar riscar apagar
+bordar lavar enxugar limpar guardar abaixar planar plantar lanchar merendar provar buscar voltar
+visitar amar viver sentir ouvir escutar olhar ver enxergar avistar notar perceber reparar entender
+compreender conhecer saber acreditar confiar duvidar supor julgar avaliar comparar testar tentar
+conseguir alcançar atingir superar ultrapassar derrotar conquistar dominar governar comandar liderar
+guiar orientar aconselhar sugerir propor pedir implorar exigir ordenar mandar obedecer cumprir
+respeitar honrar prometer jurar garantir assegurar afirmar negar confirmar desmentir revelar ocultar
+mostrar exibir apresentar demonstrar comprovar verificar conferir checar revisar corrigir consertar
+remendar restaurar renovar reformar construir erguer montar desmontar instalar fixar pregar
+parafusar grudar soldar lixar polir envernizar encerar esfregar escovar pentear trançar enfeitar
+decorar ornamentar embelezar vestir calçar abotoar amarrar desamarrar atar desatar prender libertar
+destrancar destravar travar bloquear liberar permitir proibir impedir evitar escapar desviar enganar
+iludir fingir imitar copiar repetir ecoar ressoar soar tinir tilintar badalar repicar estalar
+estourar explodir implodir ruir desabar desmoronar tombar derrubar quebrar rachar trincar lascar
+partir rasgar cortar picar fatiar ralar moer triturar amassar esmagar espremer enrolar desenrolar
+esticar encolher desdobrar espalhar reunir agrupar alinhar enfileirar classificar numerar etiquetar
+rotular marcar assinar carimbar selar lacrar embrulhar empacotar despachar enviar remeter postar
+publicar divulgar anunciar noticiar informar avisar alertar prevenir recordar memorizar ignorar
+desprezar valorizar apreciar estimar prezar namorar casar noivar comemorar brindar recitar declamar
+narrar relatar descrever resumir traduzir interpretar atuar encenar estrear filmar fotografar gravar
+registrar arquivar catalogar colecionar acumular poupar economizar gastar pagar cobrar vender
+comprar trocar negociar alugar doar herdar lucrar investir render multiplicar subtrair adicionar
+acrescentar incluir excluir remover retirar tirar extrair arrancar cultivar lavrar arar irrigar
+ceifar debulhar peneirar coar filtrar destilar fermentar curtir defumar salgar adoçar apimentar
+cozinhar refogar ensopar gratinar empanar rechear cobrir tampar destampar encher esvaziar despejar
+derramar entornar degustar jantar cear jejuar alimentar nutrir criar educar formar instruir
+capacitar habilitar preparar aprontar terminar concluir acabar encerrar finalizar completar iniciar
+começar principiar inaugurar fundar estabelecer projetar esboçar traçar rascunhar redigir digitar
+teclar clicar baixar salvar deletar formatar programar codificar decifrar desvendar solucionar
+resolver deduzir inferir prever adivinhar profetizar fantasiar devanear divagar refletir ponderar
+considerar examinar analisar experimentar praticar exercitar alongar aquecer relaxar repousar
+sossegar acalmar tranquilizar consolar confortar animar alegrar divertir entreter distrair zombar
+caçoar provocar desafiar enfrentar encarar confrontar duelar batalhar guerrear resistir aguentar
+suportar tolerar aturar perdoar desculpar retribuir recompensar premiar homenagear condecorar coroar
+consagrar abençoar benzer rezar orar louvar venerar idolatrar cultuar
+
+zero dois três quatro cinco seis sete oito nove dez onze doze treze catorze quinze dezesseis
+dezessete dezoito dezenove vinte trinta quarenta cinquenta sessenta setenta oitenta noventa cem
+cento mil milhão bilhão dobro metade terço quinto sexto sétimo oitavo nono décimo primeiro segundo
+terceiro último penúltimo dúzia dezena centena milhar par ímpar trio quarteto quinteto dupla
+
+sempre nunca talvez ontem hoje amanhã agora depois antes cedo logo ainda apenas quase muito pouco
+bastante demais assim também porém contudo entretanto portanto enquanto quando onde como porque
+embora conforme durante adiante atrás acima abaixo dentro fora perto longe aqui ali acolá além junto
+devagar depressa realmente novamente finalmente felizmente certamente calmamente lentamente
+simplesmente exatamente justamente somente inclusive aliás afinal enfim então todavia senão sequer
+jamais outrora doravante brevemente raramente geralmente normalmente claramente livremente
+suavemente docemente firmemente levemente
+
+olá adeus oba eureca aleluia amém tchau psiu ufa oxalá tomara salve bis upa opa eita uau ave

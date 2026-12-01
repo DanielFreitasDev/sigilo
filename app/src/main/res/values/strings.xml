@@ -39,6 +39,11 @@
         <item>Excelente</item>
     </string-array>
     <string name="strength_crack_time">%1$s para quebrar</string>
+    <!-- A mesma estimativa do tempo, em bits: cada bit a mais dobra o trabalho de quem ataca. -->
+    <plurals name="strength_bits">
+        <item quantity="one">%d bit</item>
+        <item quantity="other">%d bits</item>
+    </plurals>
     <string name="crack_instant">menos de 1 segundo</string>
     <string name="crack_eternity">mais que a idade do universo</string>
     <plurals name="crack_seconds">
@@ -241,11 +246,26 @@
     <!-- Gerador -->
     <string name="generator_title">Gerador</string>
     <string name="generator_subtitle">Senhas avulsas para o que ainda não está no cofre. Toque numa sugestão para copiar.</string>
-    <string name="generator_mode_random">Aleatória</string>
-    <string name="generator_mode_word">Com palavra</string>
-    <string name="generator_word_label">Palavra ou nome</string>
-    <string name="generator_word_placeholder">Ex.: Marina, cachorro</string>
-    <string name="generator_word_hint">A palavra vira trocadilho (a→@, i→!, e→3) e ganha um trecho aleatório, que é o que dá força à senha.</string>
+    <!-- Na ordem de GeneratorMode. -->
+    <string-array name="generator_mode_names">
+        <item>Aleatória</item>
+        <item>Memorável</item>
+        <item>Natural</item>
+        <item>Personalizada</item>
+        <item>Híbrida</item>
+        <item>Frase-senha</item>
+    </string-array>
+    <string-array name="generator_mode_descriptions">
+        <item>Caracteres sorteados, sem padrão nenhum.</item>
+        <item>Poucas palavras curtas e um número.</item>
+        <item>Uma frase que faz sentido: MontanhaVerde!29.</item>
+        <item>Suas palavras, com trocas e reforço sorteado.</item>
+        <item>Frase com trocas de letras, pontos e números.</item>
+        <item>Várias palavras sorteadas: longa e muito forte.</item>
+    </string-array>
+    <string name="generator_word_label">Palavras ou nomes</string>
+    <string name="generator_word_placeholder">Ex.: Marina, café com canela</string>
+    <string name="generator_word_hint">Pode ser mais de uma palavra. Elas ganham trocas de letras (a→@, e→3) e um reforço sorteado, que é o que dá força à senha.</string>
     <string name="generator_difficulty">Dificuldade</string>
     <string-array name="difficulty_labels">
         <item>Fácil</item>
@@ -259,9 +279,48 @@
     <string name="generator_digits">Números</string>
     <string name="generator_symbols">Símbolos</string>
     <string name="generator_avoid_ambiguous">Sem parecidos (0/O, 1/l)</string>
+    <plurals name="generator_word_count">
+        <item quantity="one">Quantidade: %d palavra</item>
+        <item quantity="other">Quantidade: %d palavras</item>
+    </plurals>
+    <plurals name="generator_filler">
+        <item quantity="one">Reforço aleatório: %d caractere</item>
+        <item quantity="other">Reforço aleatório: %d caracteres</item>
+    </plurals>
+    <string name="generator_style_show">Mais opções</string>
+    <string name="generator_style_hide">Menos opções</string>
+    <string name="generator_separator">Separador entre as palavras</string>
+    <!-- Na ordem de Separator. -->
+    <string-array name="generator_separator_labels">
+        <item>Nenhum</item>
+        <item>Hífen (-)</item>
+        <item>Ponto (.)</item>
+        <item>Sublinhado (_)</item>
+        <item>Sorteado</item>
+    </string-array>
+    <string name="generator_placement">Posição dos números e símbolos</string>
+    <!-- Na ordem de Placement. -->
+    <string-array name="generator_placement_labels">
+        <item>No fim</item>
+        <item>No início</item>
+        <item>Em volta</item>
+        <item>No meio</item>
+        <item>Variada</item>
+    </string-array>
+    <string name="generator_substitution">Trocas de letras por números e símbolos</string>
+    <!-- Na ordem de Substitution. -->
+    <string-array name="generator_substitution_labels">
+        <item>Nenhuma</item>
+        <item>Algumas</item>
+        <item>Muitas</item>
+    </string-array>
+    <string name="generator_substitution_hint">Trocas como a→@ e e→3 ajudam a cumprir a exigência de número e símbolo, mas quase não somam força: os programas de quebra de senha conhecem todas.</string>
+    <string name="generator_weak_custom">Com estas opções saem senhas que quem conhece as suas palavras quebra em menos de um dia. Aumente a dificuldade ou o reforço aleatório.</string>
+    <string name="generator_weak_words">Com estas opções saem senhas que quem conhece o método quebra em menos de um dia. Aumente a dificuldade ou a quantidade de palavras.</string>
     <string name="generator_suggestions">Sugestões</string>
     <string name="generator_regenerate">Gerar outras</string>
     <string name="generator_empty_word">Digite uma palavra ou nome para receber sugestões.</string>
+    <string name="generator_empty_options">Estas opções não dão nenhuma senha que você ainda não tenha usado neste item. Mude as opções ou aumente a dificuldade.</string>
     <string name="generator_use">Usar esta senha</string>
 
     <!-- Ajustes -->

@@ -1,0 +1,88 @@
+# Adjetivos do léxico do gerador de senhas do Sigilo.
+#
+# Cada cabeçalho "@ classe" vale para as palavras seguintes. A classe diz com que substantivos o
+# adjetivo combina (sabor com comida, temperamento com bicho e gente). O feminino é deduzido: quem
+# termina em "o" troca por "a", e o resto não muda ("azul", "feliz"). Quando a regra não vale, a
+# forma feminina vem escrita depois da barra ("bom/boa").
+
+@ cor
+amarelo azul verde vermelho branco preto roxo lilás marrom cinza dourado prateado rosado alaranjado
+azulado esverdeado avermelhado bege carmim escarlate púrpura magenta grisalho pardo rubro celeste
+ocre grená acinzentado amarelado arroxeado colorido listrado malhado rajado estampado fosco anil
+turquesa violáceo cobreado bronzeado perolado multicor bicolor tricolor desbotado pálido vívido
+cintilante
+
+@ tamanho
+grande pequeno enorme gigantesco minúsculo miúdo imenso vasto amplo largo comprido curto longo alto
+baixo gordo magro fino grosso redondo quadrado oval pontudo achatado reto curvo esguio robusto
+franzino corpulento rechonchudo leve pesado profundo raso compacto colossal diminuto mediano bojudo
+roliço esbelto delgado espaçoso apertado folgado alongado arredondado triangular
+retangular cilíndrico esférico cônico espiral ondulado
+
+@ sabor
+doce salgado amargo azedo picante apimentado suave cremoso crocante macio suculento saboroso gostoso
+delicioso maduro tenro defumado grelhado frito tostado caramelizado açucarado adocicado temperado
+recheado gratinado caseiro artesanal integral orgânico agridoce cítrico amanteigado fofinho
+apetitoso aromático perfumado encorpado refrescante nutritivo fumegante borbulhante espumoso
+licoroso frutado
+
+@ temperatura
+quente frio gelado morno fresco tépido fervente congelado escaldante gélido resfriado aquecido
+
+@ clima
+úmido seco chuvoso ensolarado nublado ventoso tempestuoso sereno ameno abafado glacial tropical
+polar árido orvalhado nevado enluarado estrelado claro escuro sombrio luminoso radiante brumoso
+límpido sufocante outonal primaveril invernal estival matinal noturno diurno vespertino
+
+@ temperamento
+valente corajoso bravo manso dócil feroz esperto astuto curioso teimoso alegre feliz contente
+risonho sorridente animado calmo tranquilo quieto calado tímido ousado audaz destemido intrépido
+preguiçoso dorminhoco guloso faminto sonolento agitado inquieto travesso brincalhão/brincalhona
+arteiro levado sapeca bagunceiro educado gentil amável bondoso generoso carinhoso atencioso leal
+fiel sincero honesto justo nobre digno humilde modesto orgulhoso vaidoso charmoso simpático
+engraçado divertido cômico sério severo rigoroso exigente cuidadoso prudente cauteloso paciente
+atento distraído sonhador/sonhadora pensativo criativo engenhoso habilidoso talentoso genial
+inteligente estudioso aplicado dedicado esforçado trabalhador/trabalhadora incansável ágil veloz
+rápido ligeiro lento vagaroso forte vigoroso saltitante barulhento falante silencioso discreto
+reservado misterioso solitário sociável amigável amistoso festeiro aventureiro sortudo esperançoso
+otimista confiante seguro decidido determinado persistente valoroso heroico vitorioso invencível
+imbatível lendário célebre majestoso imponente altivo apaixonado romântico sentimental sensível
+emotivo zeloso brioso garboso faceiro manhoso dengoso mimoso meigo afetuoso cordial polido
+caprichoso metódico organizado pontual perspicaz sagaz arguto ladino matreiro maroto serelepe
+espevitado sorrateiro furtivo arisco ressabiado desconfiado alerta desperto jovem incrédulo pasmo
+perplexo encantador/encantadora cativante fascinante
+
+@ aspecto
+antigo novo velho moderno clássico raro comum simples elegante bonito lindo belo formoso gracioso
+delicado frágil sólido firme durável inteiro perfeito impecável limpo brilhante reluzente lustroso
+opaco transparente translúcido cristalino secreto escondido oculto perdido esquecido encantado
+mágico sagrado bendito eterno infinito imortal efêmero fugaz breve distante longínquo remoto próximo
+isolado vazio cheio lotado sonoro ruidoso pacato movimentado florido verdejante frondoso selvagem
+rústico campestre rural urbano costeiro montanhoso rochoso arenoso pedregoso fértil abundante rico
+precioso valioso barato gratuito útil prático confortável aconchegante acolhedor/acolhedora áspero
+liso rugoso felpudo peludo sedoso aveludado espinhoso pontiagudo afiado dobrável portátil móvel fixo
+estável líquido gasoso magnético automático digital virtual solar lunar estelar cósmico celestial
+terrestre marinho aquático subterrâneo aéreo flutuante voador/voadora giratório inclinado alinhado
+simétrico estranho esquisito exótico incomum singular único especial original autêntico genuíno
+verdadeiro famoso popular tradicional típico regional nacional mundial universal pessoal íntimo
+particular público oficial real imperial singelo luxuoso suntuoso pomposo vistoso chamativo
+enfeitado decorado bordado esculpido talhado gravado festivo natalino junino tardio precoce inicial
+central lateral superior inferior interno externo frontal dianteiro traseiro esquerdo duplo triplo
+múltiplo completo pronto acabado recente atual ancestral milenar secular histórico mítico fabuloso
+fantástico incrível formidável magnífico esplêndido maravilhoso admirável sublime glorioso triunfal
+memorável inesquecível notável ilustre importante essencial vital necessário possível provável certo
+exato preciso correto ideal exemplar inusitado inesperado improvável imprevisto repentino súbito
+gradual constante contínuo permanente provisório temporário passageiro duradouro perene vitalício
+definitivo absoluto relativo parcial total geral específico abstrato teórico simbólico poético
+musical teatral artístico literário científico mecânico elétrico eletrônico atômico nuclear vegetal
+humano divino angelical infantil juvenil adulto estreante pioneiro inovador/inovadora inventivo
+complexo complicado difícil fácil árduo suado merecido honrado respeitado querido amado adorado
+estimado prezado favorito predileto preferido escolhido eleito premiado laureado consagrado renomado
+afamado conhecido desconhecido anônimo incógnito invisível visível aparente evidente óbvio nítido
+exposto aberto fechado trancado lacrado selado embrulhado empacotado guardado protegido blindado
+reforçado resistente maciço côncavo convexo lustrado encerado envernizado esmaltado niquelado
+cromado enferrujado empoeirado surrado gasto remendado restaurado renovado reformado ampliado
+reduzido dobrado enrolado esticado costurado colado pregado amarrado solto livre preso pendurado
+suspenso apoiado deitado erguido tombado invertido espelhado paralelo diagonal oblíquo vertical
+horizontal circular linear angular pontilhado tracejado quadriculado riscado marcado numerado datado
+assinado carimbado

@@ -355,9 +355,9 @@ class SigiloAppTest {
         // Modo aleatório: já chega com sugestões medidas.
         rule.waitUntil(15_000) { anyTextMatches(Regex("para quebrar$")) }
 
-        rule.onNodeWithText("Com palavra").performClick()
+        rule.onNodeWithText("Personalizada").performClick()
         waitFor("Digite uma palavra ou nome para receber sugestões.")
-        rule.onNodeWithText("Palavra ou nome").performTextInput("Daniel")
+        rule.onNodeWithText("Palavras ou nomes").performTextInput("Daniel")
         // O gerador espera o usuário parar de digitar; adianta o relógio do Android simulado.
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
 

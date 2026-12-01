@@ -33,9 +33,9 @@ class GeneratorSwitchesUiTest : SuggestionsTestBase() {
     }
 
     private fun typeWord(word: String, action: String) {
-        rule.onNodeWithText("Com palavra").performClick()
+        rule.onNodeWithText("Personalizada").performClick()
         waitFor("Digite uma palavra ou nome para receber sugestões.")
-        rule.onNodeWithText("Palavra ou nome").performTextInput(word)
+        rule.onNodeWithText("Palavras ou nomes").performTextInput(word)
         // O gerador espera o usuário parar de digitar; adianta o relógio do Android simulado.
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
         awaitSuggestions(action)
@@ -87,7 +87,7 @@ class GeneratorSwitchesUiTest : SuggestionsTestBase() {
     fun `trocar a palavra digitada troca as sugestoes`() {
         openWordMode("cachorro")
 
-        rule.onNodeWithText("Palavra ou nome").performTextReplacement("Marina")
+        rule.onNodeWithText("Palavras ou nomes").performTextReplacement("Marina")
         // A lista só é refeita quando o usuário para de digitar.
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
 

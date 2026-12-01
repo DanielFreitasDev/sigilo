@@ -51,6 +51,7 @@ import io.github.danielfreitasdev.sigilo.core.strength.CrackTimeUnit
 import io.github.danielfreitasdev.sigilo.core.strength.PasswordStrength
 import io.github.danielfreitasdev.sigilo.ui.theme.LocalSigiloColors
 import io.github.danielfreitasdev.sigilo.ui.theme.PasswordTextStyle
+import io.github.danielfreitasdev.sigilo.ui.theme.TABULAR_FIGURES
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 
@@ -142,9 +143,13 @@ fun PasswordText(password: String, revealed: Boolean, modifier: Modifier = Modif
 
 private const val SCRAMBLE_FRAMES = 14
 
-/** Barra de força em cinco segmentos, com a nota por extenso e o tempo estimado de quebra. */
+/**
+ * Barra de força em cinco segmentos, com a nota por extenso e o tempo estimado de quebra.
+ *
+ * @param showBits mostra também a estimativa em bits, que é o mesmo número do tempo em outra unidade.
+ */
 @Composable
-fun StrengthMeter(strength: PasswordStrength?, modifier: Modifier = Modifier, showWarning: Boolean = true) {
+fun StrengthMeter(strength: PasswordStrength?, modifier: Modifier = Modifier, showWarning: Boolean = true, showBits: Boolean = false) {
     val palette = LocalSigiloColors.current.strength
     val labels = stringArrayResource(R.array.strength_labels)
     val filled = if (strength == null) 0 else strength.level.ordinal + 1
@@ -172,8 +177,19 @@ fun StrengthMeter(strength: PasswordStrength?, modifier: Modifier = Modifier, sh
                     text = stringResource(R.string.strength_crack_time, crackTimeLabel(strength.crackSeconds.offlineSlowHash)),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(start = 8.dp)
+                    // Com os bits ao lado, o tempo ocupa o meio e quebra de linha se precisar.
+                    modifier = Modifier.padding(start = 8.dp).then(if (showBits) Modifier.weight(1f) else Modifier)
                 )
+                if (showBits) {
+                    val bits = strength.bits.toInt().coerceAtLeast(0)
+                    Text(
+                        text = pluralStringResource(R.plurals.strength_bits, bits, bits),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR_FIGURES),
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
             }
             val warning = strength.warning
             if (showWarning && warning != null) {

@@ -1,0 +1,46 @@
+# Verbos de ação do léxico do gerador de senhas do Sigilo.
+#
+# Cada entrada é "infinitivo/terceira pessoa". O infinitivo entra no sorteio das frases-senha; a
+# terceira pessoa entra nas frases com sentido ("gato dorme", "pintor sonha na praia"). Só ficam
+# aqui verbos que um bicho ou uma pessoa pratica e cuja terceira pessoa não se confunde com um
+# substantivo ou adjetivo da lista (por isso "lavar", que daria "lava", não está).
+
+@ verbo
+correr/corre dormir/dorme sorrir/sorri cantar/canta pular/pula nadar/nada voar/voa sonhar/sonha
+brincar/brinca passear/passeia viajar/viaja caminhar/caminha descansar/descansa acordar/acorda
+cochilar/cochila assobiar/assobia bocejar/boceja mergulhar/mergulha saltar/salta girar/gira
+sumir/some fugir/foge chegar/chega observar/observa espiar/espia desenhar/desenha escrever/escreve
+estudar/estuda trabalhar/trabalha navegar/navega remar/rema pedalar/pedala patinar/patina
+surfar/surfa velejar/veleja rir/ri gargalhar/gargalha suspirar/suspira respirar/respira tremer/treme
+brilhar/brilha crescer/cresce florescer/floresce uivar/uiva latir/late miar/mia rugir/ruge
+ronronar/ronrona zumbir/zumbe galopar/galopa trotar/trota rastejar/rasteja farejar/fareja
+saltitar/saltita pousar/pousa decolar/decola flutuar/flutua deslizar/desliza escorregar/escorrega
+tropeçar/tropeça bailar/baila rodopiar/rodopia acenar/acena sussurrar/sussurra murmurar/murmura
+gritar/grita cochichar/cochicha resmungar/resmunga meditar/medita pensar/pensa imaginar/imagina
+inventar/inventa lembrar/lembra esquecer/esquece chorar/chora festejar/festeja celebrar/celebra
+aplaudir/aplaude vibrar/vibra torcer/torce vencer/vence ganhar/ganha perder/perde jogar/joga
+competir/compete treinar/treina pintar/pinta tocar/toca dançar/dança pescar/pesca lutar/luta
+escalar/escala marchar/marcha esperar/espera falar/fala encantar/encanta espantar/espanta
+levantar/levanta sentar/senta deitar/deita acampar/acampa almoçar/almoça petiscar/petisca
+beliscar/belisca saborear/saboreia beber/bebe comer/come mastigar/mastiga lamber/lambe morder/morde
+arranhar/arranha cavar/cava escavar/escava esconder/esconde procurar/procura encontrar/encontra
+achar/acha descobrir/descobre explorar/explora investigar/investiga calcular/calcula medir/mede
+anotar/anota rabiscar/rabisca colorir/colore costurar/costura tricotar/tricota tecer/tece
+varrer/varre arrumar/arruma organizar/organiza empilhar/empilha carregar/carrega empurrar/empurra
+puxar/puxa subir/sobe descer/desce entrar/entra sair/sai andar/anda seguir/segue avançar/avança
+recuar/recua atravessar/atravessa proteger/protege defender/defende cuidar/cuida ensinar/ensina
+aprender/aprende responder/responde explicar/explica conversar/conversa discutir/discute
+concordar/concorda agradecer/agradece cumprimentar/cumprimenta abraçar/abraça embalar/embala
+compor/compõe ensaiar/ensaia reger/rege afinar/afina batucar/batuca apitar/apita dirigir/dirige
+pilotar/pilota embarcar/embarca zarpar/zarpa espreguiçar/espreguiça bisbilhotar/bisbilhota
+vasculhar/vasculha remexer/remexe fuçar/fuça xeretar/xereta cantarolar/cantarola
+tamborilar/tamborila sapatear/sapateia requebrar/requebra gingar/ginga desfilar/desfila posar/posa
+sorver/sorve devorar/devora lambiscar/lambisca cozer/coze assar/assa grelhar/grelha temperar/tempera
+semear/semeia podar/poda regar/rega capinar/capina adubar/aduba ordenhar/ordenha tosquiar/tosquia
+domar/doma adestrar/adestra cavalgar/cavalga laçar/laça mirar/mira apontar/aponta atirar/atira
+arremessar/arremessa chutar/chuta driblar/dribla sacar/saca rebater/rebate agarrar/agarra pegar/pega
+catar/cata juntar/junta separar/separa dividir/divide repartir/reparte partilhar/partilha
+emprestar/empresta devolver/devolve entregar/entrega receber/recebe aceitar/aceita recusar/recusa
+escolher/escolhe decidir/decide planejar/planeja desejar/deseja querer/quer preferir/prefere
+gostar/gosta adorar/adora admirar/admira elogiar/elogia saudar/saúda acolher/acolhe hospedar/hospeda
+convidar/convida servir/serve oferecer/oferece presentear/presenteia

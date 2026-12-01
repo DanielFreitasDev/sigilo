@@ -9,8 +9,13 @@ import io.github.danielfreitasdev.sigilo.core.crypto.PasswordKdf
 import io.github.danielfreitasdev.sigilo.core.crypto.VaultFile
 import io.github.danielfreitasdev.sigilo.core.generator.Difficulty
 import io.github.danielfreitasdev.sigilo.core.generator.PasswordGenerator
+import io.github.danielfreitasdev.sigilo.core.generator.Placement
 import io.github.danielfreitasdev.sigilo.core.generator.RandomPasswordSpec
+import io.github.danielfreitasdev.sigilo.core.generator.Separator
+import io.github.danielfreitasdev.sigilo.core.generator.Substitution
 import io.github.danielfreitasdev.sigilo.core.generator.WordPasswordSpec
+import io.github.danielfreitasdev.sigilo.core.generator.WordStrategy
+import io.github.danielfreitasdev.sigilo.core.generator.WordTuning
 import io.github.danielfreitasdev.sigilo.core.model.EntryDetails
 import io.github.danielfreitasdev.sigilo.core.model.VaultEntry
 import io.github.danielfreitasdev.sigilo.core.model.wellFormed
@@ -746,6 +751,23 @@ internal object FuzzTargets {
     private const val DIGITS = "0123456789"
     private const val AMBIGUOUS = "O0oIl1"
 
+    private const val AUTOMATIC_WORD_RUNS = 20_000
+
+    /** O que vale para toda senha com palavras: só ASCII visível, tipo desligado ausente e tipo ligado presente. */
+    private fun checkWordPassword(report: Report, password: String, spec: WordPasswordSpec, label: String) {
+        val symbols = PasswordGenerator.SYMBOLS
+        if (password.any { it.code > 126 || it.code < 33 }) report.fail("caractere não imprimível/ASCII em '$password'")
+        if (password.any { !it.isLetterOrDigit() && it !in symbols }) report.fail("símbolo fora da lista em '$password'")
+        if (!spec.digits && password.any { it in DIGITS }) report.fail("dígito com números desligados: '$password' $label")
+        if (!spec.symbols && password.any { it in symbols }) report.fail("símbolo com símbolos desligados: '$password' $label")
+        if (!spec.uppercase && password.any { it in UPPER }) report.fail("maiúscula com maiúsculas desligadas: '$password' $label")
+        if (!spec.lowercase && password.any { it in LOWER }) report.fail("minúscula com minúsculas desligadas: '$password' $label")
+        if (spec.digits && password.none { it in DIGITS }) report.fail("sem dígito com números ligados: '$password' $label")
+        if (spec.symbols && password.none { it in symbols }) report.fail("sem símbolo com símbolos ligados: '$password' $label")
+        if (spec.uppercase && password.none { it in UPPER }) report.fail("sem maiúscula com maiúsculas ligadas: '$password' $label")
+        if (spec.lowercase && password.none { it in LOWER }) report.fail("sem minúscula com minúsculas ligadas: '$password' $label")
+    }
+
     /** Propriedade: respeita as opções e o tamanho; só lança `IllegalArgumentException` fora do contrato. */
     fun generator(seed: Long, budget: Budget, hugeWord: Int): Report {
         val report = Report("gerador")
@@ -821,61 +843,66 @@ internal object FuzzTargets {
                     }
                 }
             }
-            val spec = WordPasswordSpec(word, Difficulty.entries[rnd.nextInt(4)], rnd.nextBoolean(), rnd.nextBoolean(), rnd.nextBoolean())
+            val difficulty = Difficulty.entries[rnd.nextInt(4)]
+            val tuning = WordTuning(uppercase = rnd.nextBoolean(), digits = rnd.nextBoolean(), symbols = rnd.nextBoolean())
+            val spec = WordPasswordSpec.preset(WordStrategy.CUSTOM, difficulty, tuning, word)
             report.executions++
             try {
-                val password = generator.fromWord(spec)
-                val cleaned = PasswordGenerator.sanitizeWord(word, capitalizeWords = spec.uppercase)
-                val base = if (spec.digits) cleaned else cleaned.filterNot(Char::isDigit)
+                val password = generator.words(spec)?.value
+                val base = PasswordGenerator.customWords(word, keepDigits = spec.digits)
                 if (password == null) {
                     if (base.isNotEmpty()) report.fail("devolveu null com palavra aproveitável: ${units(word, 40)} $spec")
                     continue
                 }
                 if (base.isEmpty()) report.fail("gerou senha sem palavra aproveitável: $spec")
-                val min = when (spec.difficulty) {
-                    Difficulty.EASY -> 11
-                    Difficulty.MEDIUM -> 16
-                    Difficulty.HARD -> 19
-                    Difficulty.EXTREME -> 27
+                val filler = when (difficulty) {
+                    Difficulty.EASY -> 5
+                    Difficulty.MEDIUM -> 8
+                    Difficulty.HARD -> 11
+                    Difficulty.EXTREME -> 19
                 }
-                if (password.length < min ||
-                    password.length > PasswordGenerator.MAX_WORD_LENGTH + 27
-                ) {
-                    report.fail("tamanho ${password.length} fora de $min..${PasswordGenerator.MAX_WORD_LENGTH + 27}: '$password' $spec")
+                val expected = base.sumOf { it.length } + filler
+                if (base.sumOf { it.length } > PasswordGenerator.MAX_WORD_LENGTH || password.length != expected) {
+                    report.fail("tamanho ${password.length} diferente de $expected (palavras + reforço): '$password' $spec")
                 }
-                if (password.any { it.code > 126 || it.code < 33 }) report.fail("caractere não imprimível/ASCII em '$password'")
-                if (!spec.digits &&
-                    password.any { it in DIGITS }
-                ) {
-                    report.fail("dígito com números desligados: '$password' ${spec.difficulty}")
-                }
-                if (!spec.symbols &&
-                    password.any { it in symbols }
-                ) {
-                    report.fail("símbolo com símbolos desligados: '$password' ${spec.difficulty}")
-                }
-                if (!spec.uppercase &&
-                    password.any { it in UPPER }
-                ) {
-                    report.fail("maiúscula com maiúsculas desligadas: '$password' ${spec.difficulty}")
-                }
-                if (spec.digits &&
-                    password.none { it in DIGITS }
-                ) {
-                    report.fail("sem dígito com números ligados: '$password' ${spec.difficulty}")
-                }
-                if (spec.symbols &&
-                    password.none { it in symbols }
-                ) {
-                    report.fail("sem símbolo com símbolos ligados: '$password' ${spec.difficulty}")
-                }
-                if (spec.uppercase &&
-                    password.none { it in UPPER }
-                ) {
-                    report.fail("sem maiúscula com maiúsculas ligadas: '$password' ${spec.difficulty}")
-                }
+                checkWordPassword(report, password, spec, "$difficulty")
             } catch (t: Throwable) {
                 report.fail("exceção ${t.javaClass.name}: ${t.message?.take(100)} para $spec palavra(UTF-16BE)=${units(word, 40)}")
+            }
+        }
+        // Os modos em que o app escolhe as palavras: toda combinação de opções, em todos os níveis.
+        val automatic = WordStrategy.entries.filter { it != WordStrategy.CUSTOM }
+        repeat(AUTOMATIC_WORD_RUNS) {
+            val strategy = automatic[rnd.nextInt(automatic.size)]
+            val lowercase = rnd.nextBoolean()
+            val counts = strategy.wordCounts!!
+            val tuning = WordTuning(
+                // Sem maiúsculas nem minúsculas não há palavra: uma das duas fica sempre ligada.
+                uppercase = !lowercase || rnd.nextBoolean(),
+                lowercase = lowercase,
+                digits = rnd.nextBoolean(),
+                symbols = rnd.nextBoolean(),
+                wordCount = if (rnd.nextBoolean()) counts.first + rnd.nextInt(counts.last - counts.first + 1) else null,
+                separator = Separator.entries[rnd.nextInt(Separator.entries.size)],
+                placement = Placement.entries[rnd.nextInt(Placement.entries.size)],
+                substitution = Substitution.entries[rnd.nextInt(Substitution.entries.size)]
+            )
+            val spec = WordPasswordSpec.preset(strategy, Difficulty.entries[rnd.nextInt(4)], tuning)
+            report.executions++
+            try {
+                val generated = generator.words(spec)
+                if (generated == null) {
+                    report.fail("modo automático devolveu null: $strategy $spec")
+                } else {
+                    if (!(generated.entropyBits > 0.0) ||
+                        generated.entropyBits.isInfinite()
+                    ) {
+                        report.fail("entropia ${generated.entropyBits}: $strategy $spec")
+                    }
+                    checkWordPassword(report, generated.value, spec, "$strategy")
+                }
+            } catch (t: Throwable) {
+                report.fail("exceção ${t.javaClass.name}: ${t.message?.take(100)} para $strategy $spec")
             }
         }
         // `suggestions`: contagens fora do comum não podem travar nem lançar.

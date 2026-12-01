@@ -213,7 +213,8 @@ app fale com os receptores dele. Ela não dá acesso a nada do aparelho.
   automático do Google (`allowBackup` desligado). O backup do Sigilo é só o arquivo descrito abaixo.
 - Campos de senha entregam bolinhas, e não o texto, aos serviços de acessibilidade e ao
   preenchimento automático do Android enquanto estão ocultos.
-- O gerador usa a fonte de aleatoriedade criptográfica do sistema (`SecureRandom`).
+- O gerador usa a fonte de aleatoriedade criptográfica do sistema (`SecureRandom`) e trabalha só no
+  aparelho: nenhuma palavra ou senha sai dele. Veja "Sobre o gerador", mais abaixo.
 
 ## Backup
 
@@ -353,6 +354,67 @@ segundo). A nota deriva desse mesmo tempo: menos de 1 minuto é "Muito fraca"; m
 Senhas construídas em cima de uma palavra ou nome são medidas **supondo que o atacante conhece a
 palavra**. A força delas vem do trecho aleatório acrescentado, e por isso tiram nota menor que uma
 senha totalmente aleatória do mesmo tamanho.
+
+As sugestões com palavras do gerador têm ainda um **teto**: a entropia da receita, isto é, quantas
+senhas diferentes aquele modo, com aquelas opções, consegue produzir. Quem conhece o método (e ele é
+público, está neste repositório) não precisa de mais tentativas do que isso, por mais que a senha
+pareça complicada. `MontanhaVerde!29` tem maiúscula, minúscula, número e símbolo, e mesmo assim sai
+de uma receita com cerca de 30 bits: menos de um dia. O medidor continua podendo achar um caminho
+mais curto que o teto (uma palavra muito comum, por exemplo), e vale sempre o menor dos dois.
+
+Ao lado do tempo, as sugestões com palavras mostram a mesma estimativa em **bits**: cada bit a mais
+dobra o trabalho de quem ataca. No modo aleatório os bits não aparecem, porque o medidor é
+pessimista de propósito com caracteres sorteados (conta 10 possibilidades por caractere, quando são
+mais de 70), e o número ficaria abaixo da entropia real, que está na tabela de "Sobre o gerador".
+
+O medidor também conhece a lista de palavras do gerador. Sem isso, uma palavra da lista que não
+está nos outros dicionários seria medida como letras aleatórias quando a senha fosse digitada à mão
+ou vista depois, no detalhe do item.
+
+## Sobre o gerador
+
+Tudo é sorteado no aparelho, com a fonte criptográfica do sistema, e toda escolha é feita entre
+opções com a mesma chance. No modo aleatório, toda senha que cumpre a receita (o tamanho e ao menos
+um caractere de cada tipo pedido) tem exatamente a mesma chance de sair. Até a 1.2.0 o app garantia
+um caractere de cada tipo, completava com qualquer um e embaralhava, o que dava mais chance às
+senhas com os tipos bem distribuídos; a diferença não chegava a enfraquecer uma senha, mas não era
+"sem viés".
+
+A entropia de cada receita, em bits (log2 do número de senhas que ela pode produzir):
+
+| Modo | Fácil | Média | Difícil | Extrema |
+| --- | --- | --- | --- | --- |
+| Aleatória | 69 | 99 | 124 | 199 |
+| Memorável (palavras curtas e dois dígitos) | 28 | 39 | 50 | 61 |
+| Natural (frase com sentido, símbolo e dígitos), no mínimo | 28 | 35 | 40 | 47 |
+| Híbrida (frase com trocas, pontos e dígitos), no mínimo | 28 | 31 | 40 | 46 |
+| Frase-senha (3, 4, 5 e 6 palavras da lista inteira) | 36 | 48 | 61 | 73 |
+
+No Natural e no Híbrido o número varia de uma frase para outra, porque alguns moldes têm mais
+palavras possíveis que outros. A tabela dá o pior caso, calculado a partir do tamanho das listas, e
+não o menor de algumas amostras; as trocas de letras e a maiúscula sorteada não entram nele (somam
+alguns bits a mais, mas com palavras curtas e poucas letras trocáveis podem somar quase nada). No modo Personalizada a palavra é do usuário
+e não conta, nem as trocas de letras feitas nela: a entropia é só a do reforço sorteado, e a nota
+vem do medidor, supondo a palavra conhecida.
+
+Limites que valem a pena conhecer:
+
+- **Trocar letras por números e símbolos quase não soma força.** Os programas de quebra de senha
+  conhecem "@" por "a" e "3" por "e". O gerador conta só o que a escolha de quais letras trocar
+  acrescenta, que são poucos bits.
+- **A posição sorteada dos números não entra na conta.** No estilo "posição variada" o gerador
+  sorteia se os números vão no início, no fim, em volta ou no meio, mas não soma esses bits: em
+  alguns casos a mesma senha pode ser lida de dois jeitos, e contar a escolha prometeria força que
+  a senha não tem. A estimativa fica um pouco pessimista, que é o lado seguro do erro.
+- **A conta é exata enquanto a senha mostra onde cada palavra começa**, pela inicial maiúscula ou
+  por um separador. Com as palavras emendadas sem nada que as separe (só minúsculas ou só
+  maiúsculas, e sem separador), duas listas de palavras diferentes podem formar o mesmo texto
+  ("pintora" + "travessa" e "pintor" + "atravessa"), e nesses casos a entropia informada fica um ou
+  dois bits acima da real. Acontece com menos de uma em dez mil combinações; os testes medem.
+- **A lista de palavras é pública e tem pouco mais de 4.700 palavras.** É isso que a conta supõe. Uma frase-senha
+  não é forte por ter palavras raras, e sim por ter várias sorteadas de forma independente.
+- **As senhas saem sem acento** ("café" vira "cafe"), porque muitos sistemas recusam ou gravam
+  errado caracteres fora do ASCII.
 
 ## Por que não há sincronização em nuvem
 

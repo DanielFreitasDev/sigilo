@@ -33,7 +33,8 @@ debug-only test activity and fails for a reason unrelated to the code.
 ## Layout
 
 - `core/` is pure Kotlin with no Android dependency: crypto (`crypto/`), the vault repository and
-  atomic storage (`vault/`), the entry model, the password generator and the strength estimator.
+  atomic storage (`vault/`), the entry model, the password generator (`generator/`, with its
+  Portuguese word list in `resources/lexicon/`) and the strength estimator.
 - `app/` is the Android application: Compose UI under `ui/`, Keystore biometrics, native Argon2id,
   auto-lock and clipboard under `security/`, preferences and backup (`BackupManager`) under `data/`.
 - `ui/theme/` holds colors and fonts, `ui/brand/` the seal and guilloche geometry, `ui/components/`
@@ -64,6 +65,11 @@ debug-only test activity and fails for a reason unrelated to the code.
   The vault already on the device is never rejected for its content.
 - The vault file format is versioned (`VaultFile`). Changing it requires a new format version and a
   reader for the old one; existing vaults and backups must keep opening.
+- Every draw of the password generator goes through `Draw`, which adds up the entropy the strength
+  meter uses as a ceiling. Count only a choice that leaves an unambiguous mark on the password
+  (`Draw.uncounted` otherwise). After changing the word list, the phrase moulds or
+  `WordPasswordSpec.preset`, run `EntropyTest` and `WordPresetsTest`; read
+  `docs/learning/decision-teto-da-receita-do-gerador.md` first.
 - Identity: one brand color (jade); amber means attention and red means danger. Every new
   text/background pair goes into `contrastPairs` in `ui/theme/Color.kt` so the contrast test covers
   it in both themes. Default text color comes from the theme (`LocalContentColor`); never rely on

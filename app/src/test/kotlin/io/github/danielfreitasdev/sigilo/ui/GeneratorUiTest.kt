@@ -25,7 +25,7 @@ import kotlinx.coroutines.cancel
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 
-/** O gerador no modo "Com palavra" e as sugestões da troca de senha de um item. */
+/** O gerador no modo "Personalizada" e as sugestões da troca de senha de um item. */
 class GeneratorUiTest : ScreenTestBase() {
     /** Senhas sugeridas na tela: a primeira linha de texto de cada linha de sugestão (a que tem "Copiar"). */
     private fun suggestedPasswords(): List<String> {
@@ -39,9 +39,9 @@ class GeneratorUiTest : ScreenTestBase() {
         waitFor("Seu cofre está vazio")
         rule.onNodeWithText("Gerador").performClick()
         waitFor("Sugestões")
-        rule.onNodeWithText("Com palavra").performClick()
+        rule.onNodeWithText("Personalizada").performClick()
         waitFor("Digite uma palavra ou nome para receber sugestões.")
-        rule.onNodeWithText("Palavra ou nome").performTextInput(word)
+        rule.onNodeWithText("Palavras ou nomes").performTextInput(word)
         // O gerador espera o usuário parar de digitar; adianta o relógio do Android simulado.
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
         rule.waitUntil(15_000) { suggestedPasswords().size == 4 }

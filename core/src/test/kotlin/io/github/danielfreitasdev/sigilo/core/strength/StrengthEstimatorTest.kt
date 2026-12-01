@@ -41,6 +41,17 @@ class StrengthEstimatorTest {
     }
 
     @Test
+    fun `as formas das frases do gerador sao medidas como palavras e nao como letras aleatorias`() {
+        // "malhada" (feminino de adjetivo) e "cochila" (terceira pessoa) não estão em nenhum outro
+        // dicionário. Como sete letras sem sentido valeriam 10 milhões de tentativas (uns 24 bits).
+        for (form in listOf("malhada", "cochila", "tucano")) {
+            assertTrue(estimator.estimate(form).bits < 15, "$form medida com ${estimator.estimate(form).bits} bits")
+        }
+        // A frase inteira, vista depois no detalhe do item, sem o teto da receita.
+        assertTrue(estimator.estimate("VacaMalhadaCochila").bits < 48, "${estimator.estimate("VacaMalhadaCochila").bits} bits")
+    }
+
+    @Test
     fun `usar palavra ligada ao proprio item derruba a estimativa`() {
         val unrelated = estimator.estimate("Zyxomar#48")
         val related = estimator.estimate("Zyxomar#48", relatedWords = listOf("zyxomar"))

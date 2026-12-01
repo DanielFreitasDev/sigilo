@@ -32,7 +32,7 @@
   <img src="docs/screenshots/escuro-desbloqueio.webp" width="23%" alt="Tela de desbloqueio no tema escuro, com o selo de jade e o campo da senha mestra">
   <img src="docs/screenshots/escuro-cofre.webp" width="23%" alt="Lista do cofre no tema escuro, com um selo de guilhochê diferente em cada item">
   <img src="docs/screenshots/escuro-detalhe.webp" width="23%" alt="Detalhe de um item no tema escuro, com força da senha, validade e histórico">
-  <img src="docs/screenshots/escuro-gerador.webp" width="23%" alt="Gerador de senhas no tema escuro, com os níveis de dificuldade e a nota de força">
+  <img src="docs/screenshots/escuro-gerador.webp" width="23%" alt="Gerador de senhas no tema escuro, com os seis modos, as opções e as sugestões com nota de força, tempo de quebra e bits">
 </p>
 <p align="center">
   <img src="docs/screenshots/claro-boas-vindas.webp" width="23%" alt="Tela de boas-vindas no tema claro">
@@ -57,9 +57,11 @@ prazo está chegando e sugere a próxima.
 | **Histórico por item** | Cada item tem a senha atual e todas as anteriores, com o período em que cada uma valeu. |
 | **Validade** | Informe de quanto em quanto tempo o sistema exige troca. O que está vencendo ou vencido vai para o topo da lista. |
 | **Troca guiada** | A tela de troca deixa a senha atual à mão, sugere a nova e avisa se ela já foi usada naquele item. |
-| **Sugestões aleatórias** | Quatro níveis de dificuldade, com controle de tamanho e de tipos de caractere. |
-| **Sugestões com palavra** | A partir de uma palavra sua, com trocadilhos: `cachorro` vira `C@ch0rro` mais um trecho aleatório. |
-| **Força de verdade** | Nota e tempo estimado de quebra, reconhecendo palavras em português, nomes e trocadilhos previsíveis. |
+| **Gerador com seis modos** | Aleatória, Memorável (`GatoBola47`), Natural (`MontanhaVerde!29`), Personalizada, Híbrida (`C@f3.Com.C@n3la#825`) e Frase-senha (`cavalo-bateria-grampo-janela`), cada um em quatro níveis de dificuldade. |
+| **Frases que fazem sentido** | O modo Natural monta frases em português com concordância, a partir de uma lista própria de mais de 4.700 palavras: `AnelDePrata`, `GatoPretoNaVaranda`, `TortaDeLimaoGelada`. |
+| **Com as suas palavras** | No modo Personalizada, `cachorro` vira `C@ch0rro` mais um reforço sorteado, e `café com canela` vira `Cafe.Com.Canela` com as trocas e os números que você pedir. |
+| **Tudo ajustável** | Maiúsculas, minúsculas, números, símbolos, quantidade de palavras, separador, posição dos números e trocas de letras. O que você desliga não aparece na senha. |
+| **Força de verdade** | Nota, tempo estimado de quebra e bits, reconhecendo palavras em português, nomes e trocadilhos previsíveis. Senha com palavras é medida supondo que o atacante conhece o método, e vem com alerta quando é fraca. |
 | **Senha mestra ou biometria** | A digital abre o cofre por uma chave guardada no chip de segurança do aparelho. |
 | **Backup automático** | Um arquivo cifrado, regravado a cada mudança do cofre e conferido depois de gravar. |
 | **Troca de aparelho** | O mesmo arquivo restaura o cofre num celular novo. |
@@ -201,9 +203,20 @@ você quiser a cópia na nuvem, aponte o destino para uma pasta que o app do seu
 Sim, com a senha da época em que foram feitos. O backup automático passa a gravar o cofre com a
 senha nova.
 
-**As senhas construídas com uma palavra são seguras?**
-Menos que as aleatórias, e o app mostra isso: elas são medidas supondo que o atacante conhece a
-palavra. A força vem do trecho aleatório, que cresce com a dificuldade escolhida.
+**As senhas feitas com palavras são seguras?**
+Depende de quanto é sorteado, e o app mostra a conta. Cada palavra sorteada da lista vale cerca de
+12 bits: uma frase-senha de quatro palavras passa de 48 bits, o que no cenário do medidor resiste
+séculos. Já uma frase curta como `MontanhaVerde!29` é fraca, mesmo com maiúscula, número e símbolo,
+porque sai de um método com poucas combinações; ela aparece com essa nota e com um alerta.
+
+**E as senhas com uma palavra minha?**
+São as mais fracas, e o app mostra isso: elas são medidas supondo que o atacante conhece a palavra.
+A força vem só do reforço sorteado, que cresce com a dificuldade escolhida.
+
+**Trocar letras por símbolos (a por @, e por 3) deixa a senha mais forte?**
+Quase nada. Os programas de quebra de senha conhecem todas essas trocas. Elas servem para cumprir a
+exigência de número e símbolo de um sistema sem desfigurar a palavra, e o app conta como força só o
+pouco que a escolha de quais letras trocar acrescenta.
 
 **Por que a nota de uma senha que parece boa saiu baixa?**
 O medidor estima o esforço de um atacante esperto, que conhece dicionários, nomes, datas e
@@ -310,6 +323,9 @@ Somente versões estáveis, conferidas no Maven oficial em 29/11/2026.
 ## Licença
 
 [MIT](LICENSE).
+
+A lista de palavras do gerador (`core/src/main/resources/lexicon/`) foi escrita para o projeto e
+segue a mesma licença.
 
 Componentes de terceiros: Jetpack Compose, AndroidX, Kotlin e kotlinx (Apache 2.0); Bouncy Castle,
 argon2kt e zxcvbn4j (MIT); Haze (Apache 2.0); dicionários em português do zxcvbn-ts (MIT, com palavras

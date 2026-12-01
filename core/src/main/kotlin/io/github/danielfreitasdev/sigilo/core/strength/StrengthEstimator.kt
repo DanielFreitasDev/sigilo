@@ -5,9 +5,13 @@ import com.nulabinc.zxcvbn.StandardKeyboards
 import com.nulabinc.zxcvbn.Zxcvbn
 import com.nulabinc.zxcvbn.ZxcvbnBuilder
 import com.nulabinc.zxcvbn.io.ClasspathResource
+import com.nulabinc.zxcvbn.matchers.Dictionary
 import com.nulabinc.zxcvbn.matchers.DictionaryLoader
+import io.github.danielfreitasdev.sigilo.core.generator.Lexicon
 import java.text.Normalizer
 import java.util.Locale
+import kotlin.math.log10
+import kotlin.math.pow
 
 /**
  * Cenários de ataque do zxcvbn, do mais lento ao mais rápido. O valor é o tempo médio, em
@@ -75,8 +79,15 @@ data class PasswordStrength(
     val warning: String?,
     val suggestion: String?
 ) {
+    /**
+     * A mesma estimativa em bits: o tamanho, em potência de 2, do espaço que o atacante percorre
+     * (ele acerta, em média, na metade). Cada bit a mais dobra o trabalho dele.
+     */
+    val bits: Double get() = guessesLog10 * LOG2_OF_10 + 1
+
     companion object {
         val EMPTY = PasswordStrength(StrengthLevel.VERY_WEAK, 0.0, CrackSeconds(0.0, 0.0, 0.0, 0.0), null, null)
+        private const val LOG2_OF_10 = 3.321928094887362
     }
 }
 
@@ -87,26 +98,44 @@ data class PasswordStrength(
  * para "P@ssw0rd!", que cai em segundos.
  *
  * Além dos dicionários em inglês da biblioteca, carrega listas em português do Brasil (palavras
- * comuns, nomes e sobrenomes), senão "cachorro" pareceria uma sequência aleatória de letras.
+ * comuns, nomes e sobrenomes), senão "cachorro" pareceria uma sequência aleatória de letras, e a
+ * lista de palavras do próprio gerador do Sigilo: quem ataca uma senha feita aqui conhece essa lista.
  *
  * Montar a instância lê cerca de 1,5 MB de dicionários; crie uma só e reutilize.
  */
 class StrengthEstimator {
-    private val zxcvbn: Zxcvbn = ZxcvbnBuilder()
-        .dictionaries(StandardDictionaries.loadAllDictionaries())
-        .dictionaries(
-            PT_BR_DICTIONARIES.map {
-                DictionaryLoader(it, ClasspathResource("/dictionaries/$it.txt")).load()
-            }
-        )
-        .keyboards(StandardKeyboards.loadAllKeyboards())
-        .build()
+    private val zxcvbn: Zxcvbn
+
+    init {
+        val portuguese = PT_BR_DICTIONARIES.map { DictionaryLoader(it, ClasspathResource("/dictionaries/$it.txt")).load() }
+        zxcvbn = ZxcvbnBuilder()
+            .dictionaries(StandardDictionaries.loadAllDictionaries())
+            .dictionaries(portuguese)
+            .dictionary(generatorWords(portuguese.first()))
+            .keyboards(StandardKeyboards.loadAllKeyboards())
+            .build()
+    }
+
+    /**
+     * As palavras do gerador, em todas as formas que as frases usam, das mais comuns no português
+     * para as mais raras: o zxcvbn conta a posição na lista como o número de tentativas até chegar à
+     * palavra, e um atacante começa pelas comuns. Sem isto, uma forma que não está nos outros
+     * dicionários ("tucano", "malhada", "cochila") seria medida como letras aleatórias.
+     */
+    private fun generatorWords(commonWords: Dictionary): Dictionary {
+        val commonness = commonWords.rankedDictionary
+        return Dictionary(GENERATOR_DICTIONARY, Lexicon.portuguese.value.forms.sortedBy { commonness[it] ?: Int.MAX_VALUE })
+    }
 
     /**
      * @param relatedWords palavras ligadas ao usuário ou ao item (nome, usuário, nome do sistema).
      * São tratadas como as primeiras que um atacante tentaria, então usá-las na senha derruba a nota.
+     * @param entropyBits para uma senha sugerida pelo gerador, a entropia da receita (veja
+     * `GeneratedPassword`). Serve de teto: quem conhece a receita não precisa de mais tentativas do
+     * que ela tem de combinações, por mais que a senha pareça complicada. O medidor continua
+     * podendo achar um caminho mais curto.
      */
-    fun estimate(password: String, relatedWords: List<String> = emptyList()): PasswordStrength {
+    fun estimate(password: String, relatedWords: List<String> = emptyList(), entropyBits: Double? = null): PasswordStrength {
         if (password.isEmpty()) return PasswordStrength.EMPTY
         val measured = stripAccents(password).take(MAX_MEASURED_LENGTH)
         val inputs = relatedWords.flatMap { stripAccents(it).lowercase().split(NON_ALPHANUMERIC) }.filter {
@@ -114,16 +143,29 @@ class StrengthEstimator {
                 3
         }
         val strength = zxcvbn.measure(measured, inputs)
-        val times = strength.crackTimeSeconds
+        val measuredTimes = strength.crackTimeSeconds
+        var guessesLog10 = strength.guessesLog10
+        var times = CrackSeconds(
+            onlineThrottled = measuredTimes.onlineThrottling100perHour,
+            onlineUnthrottled = measuredTimes.onlineNoThrottling10perSecond,
+            offlineSlowHash = measuredTimes.offlineSlowHashing1e4perSecond,
+            offlineFastHash = measuredTimes.offlineFastHashing1e10PerSecond
+        )
+        // Em média o atacante acerta na metade das combinações da receita, e nunca em menos de uma.
+        val recipeGuesses = entropyBits?.let { maxOf(1.0, 2.0.pow(it - 1)) }
+        if (recipeGuesses != null && recipeGuesses < strength.guesses) {
+            guessesLog10 = log10(recipeGuesses)
+            times = CrackSeconds(
+                onlineThrottled = recipeGuesses / ONLINE_THROTTLED_PER_SECOND,
+                onlineUnthrottled = recipeGuesses / ONLINE_UNTHROTTLED_PER_SECOND,
+                offlineSlowHash = recipeGuesses / OFFLINE_SLOW_HASH_PER_SECOND,
+                offlineFastHash = recipeGuesses / OFFLINE_FAST_HASH_PER_SECOND
+            )
+        }
         return PasswordStrength(
-            level = StrengthLevel.of(times.offlineSlowHashing1e4perSecond),
-            guessesLog10 = strength.guessesLog10,
-            crackSeconds = CrackSeconds(
-                onlineThrottled = times.onlineThrottling100perHour,
-                onlineUnthrottled = times.onlineNoThrottling10perSecond,
-                offlineSlowHash = times.offlineSlowHashing1e4perSecond,
-                offlineFastHash = times.offlineFastHashing1e10PerSecond
-            ),
+            level = StrengthLevel.of(times.offlineSlowHash),
+            guessesLog10 = guessesLog10,
+            crackSeconds = times,
             warning = strength.feedback.getWarning(PT_BR).takeIf { it.isNotBlank() },
             suggestion = strength.feedback.getSuggestions(PT_BR).firstOrNull { it.isNotBlank() }
         )
@@ -137,6 +179,13 @@ class StrengthEstimator {
         val PT_BR: Locale = Locale.forLanguageTag("pt-BR")
         val PT_BR_DICTIONARIES =
             listOf("pt_br_common_words", "pt_br_first_names", "pt_br_last_names", "pt_br_wikipedia")
+        const val GENERATOR_DICTIONARY = "sigilo_gerador"
+
+        // Os mesmos ritmos de ataque do zxcvbn, para quando o teto da receita é que vale.
+        const val ONLINE_THROTTLED_PER_SECOND = 100.0 / 3600.0
+        const val ONLINE_UNTHROTTLED_PER_SECOND = 10.0
+        const val OFFLINE_SLOW_HASH_PER_SECOND = 1e4
+        const val OFFLINE_FAST_HASH_PER_SECOND = 1e10
         val COMBINING_MARKS = Regex("\\p{Mn}+")
         val NON_ALPHANUMERIC = Regex("[^a-z0-9]+")
     }
