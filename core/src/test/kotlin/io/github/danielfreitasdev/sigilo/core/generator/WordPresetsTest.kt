@@ -2,6 +2,7 @@ package io.github.danielfreitasdev.sigilo.core.generator
 
 import io.github.danielfreitasdev.sigilo.core.strength.StrengthEstimator
 import io.github.danielfreitasdev.sigilo.core.strength.StrengthLevel
+import java.io.File
 import java.util.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -175,14 +176,24 @@ class WordPresetsTest {
         }
     }
 
+    /** A linha do modo que começa com [name] na tabela de "Sobre o gerador", em `docs/SEGURANCA.md`. */
+    private fun documentedRow(name: String): List<Int> {
+        var dir: File? = File(System.getProperty("user.dir")).absoluteFile
+        while (dir != null && !File(dir, "settings.gradle.kts").isFile) dir = dir.parentFile
+        val document = File(checkNotNull(dir) { "raiz do repositório não encontrada" }, "docs/SEGURANCA.md").readLines()
+        val row = document.singleOrNull { it.startsWith("| $name ") } ?: error("docs/SEGURANCA.md sem a linha \"$name\" na tabela")
+        return row.split('|').map(String::trim).filter(String::isNotEmpty).drop(1).map(String::toInt)
+    }
+
     @Test
     fun `nenhuma receita fica abaixo da tabela da documentacao de seguranca`() {
-        // docs/SEGURANCA.md, "Sobre o gerador": o pior caso de cada modo, nível por nível, arredondado para baixo.
+        // docs/SEGURANCA.md, "Sobre o gerador": o pior caso de cada modo, nível por nível, arredondado
+        // para baixo. Lido do próprio documento: mudar a tabela ou o código sem mudar o outro falha aqui.
         val documented = mapOf(
-            WordStrategy.MEMORABLE to listOf(28, 39, 50, 61),
-            WordStrategy.NATURAL to listOf(28, 35, 40, 47),
-            WordStrategy.HYBRID to listOf(28, 31, 40, 46),
-            WordStrategy.PASSPHRASE to listOf(36, 48, 61, 73)
+            WordStrategy.MEMORABLE to documentedRow("Memorável"),
+            WordStrategy.NATURAL to documentedRow("Natural"),
+            WordStrategy.HYBRID to documentedRow("Híbrida"),
+            WordStrategy.PASSPHRASE to documentedRow("Frase-senha")
         )
         for ((strategy, table) in documented) {
             val floors = Difficulty.entries.map { floorBits(strategy, it) }

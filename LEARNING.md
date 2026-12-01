@@ -41,6 +41,7 @@ Leia as entradas relacionadas à tarefa. Os detalhes ficam em `docs/learning/`.
 - [Arquivo de verificação de dependências sai incompleto com o cache aquecido](docs/learning/gotcha-verificacao-de-dependencias.md) — gere com `GRADLE_USER_HOME` vazio e todas as tarefas do CI.
 - [CI falha com 429 do Maven Central ao baixar dependência](docs/learning/gotcha-ci-429-do-maven-central.md) — limite do repositório sobre o executor do GitHub; rode de novo o job, sem mexer no build.
 - [Teste de compartilhar o cofre falha de vez em quando](docs/learning/gotcha-teste-de-compartilhar-instavel.md) — a vigia do cofre pode apagar a cópia recém-criada; rode de novo antes de culpar a mudança em curso.
+- [Teste que lê documento não roda de novo quando só o documento muda](docs/learning/gotcha-teste-que-le-arquivo-fora-do-codigo.md) — declare o arquivo como entrada da tarefa de teste; senão o Gradle mostra o resultado velho.
 - [Toque do teste de tela cai na barra de navegação flutuante](docs/learning/gotcha-toque-do-teste-cai-na-barra-flutuante.md) — em página comprida, clique pela ação da semântica; `performClick` troca de aba e o teste falha longe da causa.
 
 ## Decisões de arquitetura

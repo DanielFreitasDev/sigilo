@@ -36,4 +36,9 @@ tasks.withType<Test>().configureEach {
     maxHeapSize = "1g"
     // Um teste que nunca termina vira falha do build, com mensagem, em vez de uma execução parada.
     timeout.set(Duration.ofMinutes(20))
+    // `WordPresetsTest` confere a tabela de entropia da documentação. Sem isto, mudar só o documento
+    // não roda o teste de novo: o Gradle reaproveita o resultado anterior.
+    inputs.file(layout.projectDirectory.file("../docs/SEGURANCA.md"))
+        .withPropertyName("documentoDeSeguranca")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }

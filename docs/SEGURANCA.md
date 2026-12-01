@@ -393,9 +393,11 @@ A entropia de cada receita, em bits (log2 do número de senhas que ela pode prod
 No Natural e no Híbrido o número varia de uma frase para outra, porque alguns moldes têm mais
 palavras possíveis que outros. A tabela dá o pior caso, calculado a partir do tamanho das listas, e
 não o menor de algumas amostras; as trocas de letras e a maiúscula sorteada não entram nele (somam
-alguns bits a mais, mas com palavras curtas e poucas letras trocáveis podem somar quase nada). No modo Personalizada a palavra é do usuário
-e não conta, nem as trocas de letras feitas nela: a entropia é só a do reforço sorteado, e a nota
-vem do medidor, supondo a palavra conhecida.
+alguns bits a mais, mas com palavras curtas e poucas letras trocáveis podem somar quase nada). Um
+teste confere esta tabela contra o código.
+
+No modo Personalizada a palavra é do usuário e não conta, nem as trocas de letras feitas nela: a
+entropia é só a do reforço sorteado, e a nota vem do medidor, supondo a palavra conhecida.
 
 Limites que valem a pena conhecer:
 
@@ -411,8 +413,9 @@ Limites que valem a pena conhecer:
   maiúsculas, e sem separador), duas listas de palavras diferentes podem formar o mesmo texto
   ("pintora" + "travessa" e "pintor" + "atravessa"), e nesses casos a entropia informada fica um ou
   dois bits acima da real. Acontece com menos de uma em dez mil combinações; os testes medem.
-- **A lista de palavras é pública e tem pouco mais de 4.700 palavras.** É isso que a conta supõe. Uma frase-senha
-  não é forte por ter palavras raras, e sim por ter várias sorteadas de forma independente.
+- **A lista de palavras é pública e tem pouco mais de 4.700 palavras.** É isso que a conta supõe.
+  Uma frase-senha não é forte por ter palavras raras, e sim por ter várias sorteadas de forma
+  independente.
 - **As senhas saem sem acento** ("café" vira "cafe"), porque muitos sistemas recusam ou gravam
   errado caracteres fora do ASCII.
 
