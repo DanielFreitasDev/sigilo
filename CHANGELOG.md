@@ -3,6 +3,56 @@
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o
 [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.3.0] - 2026-12-01
+
+O gerador de senhas foi refeito: seis modos, frases em português que fazem sentido e uma medida de
+força que não se deixa enganar por senha com cara de complicada. Quem usa a 1.2.0 instala por cima;
+o arquivo do cofre não mudou.
+
+### Adicionado
+
+- Seis modos de geração, cada um em quatro níveis de dificuldade: **Aleatória**, **Memorável**
+  (`GatoBola47`), **Natural** (`MontanhaVerde!29`), **Personalizada** (as suas palavras),
+  **Híbrida** (`C@f3.Com.C@n3la#825`) e **Frase-senha** (`cavalo-bateria-grampo-janela`).
+- Lista própria de mais de 4.700 palavras em português, com gênero e categoria, escrita para o
+  projeto. Fica dentro do app: nenhuma palavra ou senha sai do aparelho.
+- Modo Natural: frases curtas com concordância e sentido, como `AnelDePrata`, `GatoPretoNaVaranda`
+  e `TortaDeLimaoGelada`. O adjetivo concorda com o substantivo, a comida leva acompanhamento de
+  comer e quem age é bicho ou gente.
+- Modo Personalizada aceita várias palavras ("café com canela") e mantém a ordem digitada. O
+  reforço aleatório pode ser ajustado de nenhum a 24 caracteres.
+- Opções novas nos modos com palavras: minúsculas, quantidade de palavras, separador (hífen, ponto,
+  sublinhado ou um símbolo sorteado), posição dos números e símbolos (no fim, no início, em volta,
+  no meio ou variada) e quantidade de trocas de letras (nenhuma, algumas ou muitas).
+- Estimativa em bits ao lado do tempo de quebra, nas sugestões com palavras.
+- Alerta quando as opções escolhidas produzem senhas que caem em menos de um dia.
+
+### Alterado
+
+- O modo "Com palavra" passa a se chamar **Personalizada**.
+- A nota das sugestões com palavras tem um teto: a entropia da receita, isto é, quantas senhas
+  aquele modo consegue produzir. `MontanhaVerde!29` tem maiúscula, número e símbolo e sai como
+  "Fraca", porque quem conhece o método a quebra em horas.
+- As trocas de letras ficaram mais legíveis: a inicial da palavra nunca muda, duas letras vizinhas
+  nunca são trocadas juntas e no máximo metade das letras que têm troca é trocada. O "l" deixou de
+  virar "1", que já vale pelo "i": com os dois, "bala" e "baia" davam a mesma senha.
+- Nos níveis altos do modo Personalizada, cada palavra ganha no máximo uma maiúscula sorteada além
+  da inicial, e o reforço aleatório passa a trazer também a minúscula pedida quando a palavra não
+  tem nenhuma ("NASA", "2024").
+- Nos modos com palavras, trocar a dificuldade mantém os tipos de caractere e o estilo escolhidos;
+  só as quantidades voltam às do nível.
+- O medidor de força passa a conhecer a lista de palavras do gerador. Uma senha digitada à mão com
+  uma palavra da lista que não estava nos outros dicionários deixa de ser medida como letras
+  aleatórias, e pode sair com nota menor que antes.
+
+### Corrigido
+
+- A senha aleatória não tinha a distribuição uniforme que a documentação dizia. O gerador garantia
+  um caractere de cada tipo, completava com qualquer um e embaralhava, o que dava mais chance às
+  senhas com os tipos bem distribuídos. Agora toda senha que cumpre a receita tem exatamente a
+  mesma chance de sair. A diferença era pequena (um ou dois bits em cem) e não enfraquecia nenhuma
+  senha já gerada.
+
 ## [1.2.0] - 2026-11-30
 
 Versão de segurança, resultado de uma auditoria completa do app (o registro está em
@@ -216,6 +266,7 @@ Primeira versão.
 - Backup cifrado em arquivo e restauração no primeiro acesso.
 - Temas claro e escuro.
 
+[1.3.0]: https://github.com/DanielFreitasDev/sigilo/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/DanielFreitasDev/sigilo/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/DanielFreitasDev/sigilo/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/DanielFreitasDev/sigilo/releases/tag/v1.0.0
